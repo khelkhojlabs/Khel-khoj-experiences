@@ -302,9 +302,10 @@ export function createGame01({ canvas, status, storage }) {
     ctx.restore();
   }
 
-  function moveDeflector(point) {
-    // The deflector is centred on the actual canvas pointer coordinate.
-    // InputManager converts CSS pixels to the canvas drawing coordinate space.
+  function moveDeflector(point, event) {
+    // InputManager maps the pointer into canvas drawing coordinates.
+    // Touch input follows the finger directly; mouse input retains smoothing.
+    deflector.directInput = event?.pointerType === "touch";
     deflector.targetX = clamp(
       point.x,
       wall.left + deflectorHalfSize,
@@ -719,8 +720,13 @@ export function createGame01({ canvas, status, storage }) {
     // Ease toward the pointer target rather than snapping to touch samples.
     const previousX = deflector.x;
     const previousY = deflector.y;
-    deflector.x += (deflector.targetX - deflector.x) * 0.72;
-    deflector.y += (deflector.targetY - deflector.y) * 0.72;
+    if (deflector.directInput) {
+      deflector.x = deflector.targetX;
+      deflector.y = deflector.targetY;
+    } else {
+      deflector.x += (deflector.targetX - deflector.x) * 0.72;
+      deflector.y += (deflector.targetY - deflector.y) * 0.72;
+    }
     deflector.vx = clamp(deflector.x - previousX, -16, 16);
     deflector.vy = clamp(deflector.y - previousY, -16, 16);
 
