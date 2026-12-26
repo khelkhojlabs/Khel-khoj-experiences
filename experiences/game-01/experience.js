@@ -245,10 +245,6 @@ export function createGame01({ canvas, status, storage }) {
     ball.x = point.x - destinationBasis.nx * (ballRadius + 3);
     ball.y = point.y - destinationBasis.ny * (ballRadius + 3);
     tunnelCooldown = 0.18;
-    status.textContent =
-      "Tunnel crossed. The ball emerged from the " +
-      destination.side +
-      " wall.";
     return true;
   }
 
@@ -270,10 +266,6 @@ export function createGame01({ canvas, status, storage }) {
 
       // If this is the only gap, or the tunnel is cooling down, rebound.
       bounceFromWall(axis);
-      if (openings.length < 2 && tunnelCooldown <= 0) {
-        status.textContent =
-          "This gap has no exit yet. Break another wall section to connect a tunnel.";
-      }
       return false;
     }
 
@@ -347,7 +339,7 @@ export function createGame01({ canvas, status, storage }) {
     const radius = 9;
     const side = sideNames[Math.floor(Math.random() * sideNames.length)];
     const fraction = random(0.12, 0.88);
-    const position = pointOnWall(side, fraction);
+    const position = pointOnWall(side, Math.floor(fraction * getWallSegments(side)));
     const basis = wallBasis(side);
     const inwardX = -basis.nx;
     const inwardY = -basis.ny;
@@ -362,11 +354,9 @@ export function createGame01({ canvas, status, storage }) {
       vy: inwardY * inwardSpeed + basis.ty * tangentSpeed * tangentDirection,
       radius,
       value,
-      hits: 0
+      touches: 0,
+      aimedAtCore: false
     });
-
-    status.textContent =
-      "A " + value + "-point token appeared. Keep the deflections going.";
   }
 
   function deflectorVertices() {
