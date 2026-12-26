@@ -50,7 +50,11 @@ fullscreen.addEventListener("click",async()=>{
   try{
     let hostedFull=false;
     try{hostedFull=window.parent!==window&&window.parent.document.fullscreenElement===window.frameElement;}catch(error){}
-    if(hostedFull) await window.parent.document.exitFullscreen();
+    if(hostedFull){
+      const hostFrame=window.parent.document.fullscreenElement;
+      if(hostFrame)hostFrame.dataset.kklRequestedFullscreenExit="1";
+      await window.parent.document.exitFullscreen();
+    }
     else if(window.parent!==window&&window.frameElement?.requestFullscreen) await window.frameElement.requestFullscreen();
     else if(document.fullscreenElement) await document.exitFullscreen();
     else if(workspace.requestFullscreen) await workspace.requestFullscreen();
