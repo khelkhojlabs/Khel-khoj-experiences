@@ -1,51 +1,79 @@
 :root{color-scheme:dark;--bg:#25231d;--panel:#302d25;--ink:#eee9de;--muted:#b8b1a2;--accent:#d8bd83;--line:#665e4f;font-family:system-ui,sans-serif}
 *{box-sizing:border-box}
-html,body{min-height:100%;margin:0}
-body{background:var(--bg);color:var(--ink)}
-.shell{width:min(900px,calc(100% - 32px));height:calc(100svh - 32px);min-height:560px;margin:16px auto;display:flex;flex-direction:column;gap:12px;overflow:hidden}
-header{flex:0 0 auto}
-.eyebrow{color:var(--accent);letter-spacing:.12em;text-transform:uppercase;font-size:.8rem;margin:0 0 6px}
-h1{font-size:clamp(2rem,5vw,3rem);font-weight:550;line-height:1.08;margin:.1em 0 .18em}
-.intro{color:var(--muted);margin:0;line-height:1.45}
-.experience-card{flex:1 1 auto;min-height:0;margin:4px 0 0;padding:clamp(12px,2vw,20px);border:1px solid var(--line);border-radius:8px;background:var(--panel);display:flex;flex-direction:column;overflow:hidden}
-h2{font-size:clamp(1.25rem,2.6vw,1.8rem);margin:0 0 4px}
-.experience-card>p{color:var(--muted);margin:0;line-height:1.4}
-.controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:12px 0 8px}
-.controls button{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:transparent;color:var(--ink);padding:0;border-radius:5px;font:inherit;cursor:pointer}
-.controls button svg{width:17px;height:17px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.controls button:first-child{background:var(--accent);color:#25231d;border-color:var(--accent)}
-.controls button:disabled{opacity:.4;cursor:not-allowed}
-.controls #exit-game{width:auto;padding:0 12px;margin-left:3px;font-size:13px;letter-spacing:.01em}
-#status{flex:0 0 auto;min-height:1.5em;color:var(--muted);font-size:.9rem;margin:0 0 8px}
-.stage-wrap{flex:1 1 auto;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
-canvas#stage{display:block;width:auto;height:100%;max-width:100%;aspect-ratio:3/2;border:1px solid var(--line);touch-action:none;cursor:none}
-footer{flex:0 0 auto;margin:0;color:var(--muted);font-size:.82rem}
-body.is-playing{overflow:hidden;overscroll-behavior:none}
+html,body{width:100%;height:100%;min-height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior-x:auto}
+button,a,input,textarea{font:inherit}
+.app-shell{width:100%;height:100vh;height:100dvh;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.workspace{position:relative;width:min(1180px,92vw);height:min(90vh,90dvh);max-height:900px;min-height:320px;display:flex;flex-direction:column;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 45px rgba(0,0,0,.2)}
+.workspace.expanded,.workspace:fullscreen{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;min-height:0;border:0;border-radius:0;box-shadow:none}
+.workspace-bar{flex:0 0 52px;min-height:52px;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid rgba(238,233,222,.12);background:rgba(20,19,16,.22)}
+.back-link{display:inline-flex;align-items:center;gap:5px;color:var(--ink);text-decoration:none;font-size:.84rem;white-space:nowrap}
+.back-link svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.workspace-bar h1{flex:1;min-width:0;margin:0;font-size:1.08rem;font-weight:600;letter-spacing:.01em;line-height:1.2}
+.workspace-actions,.tool-actions,.drawing-tools{display:flex;align-items:center;gap:6px}
+.icon-button{width:36px;height:36px;flex:0 0 36px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid rgba(238,233,222,.14);border-radius:6px;background:transparent;color:var(--ink);cursor:pointer}
+.icon-button svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.icon-button:disabled{opacity:.36;cursor:not-allowed}
+.icon-button.selected{background:rgba(216,189,131,.17);border-color:var(--accent);color:var(--accent)}
+.primary-icon{background:var(--accent);border-color:var(--accent);color:#25231d}
+.exit-button{min-height:34px;padding:0 11px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);font-size:.82rem;white-space:nowrap;cursor:pointer}
+.mode-panel{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 14px 10px;gap:8px}
+.mode-panel[hidden]{display:none}
+.mode-toolbar{flex:0 0 auto;min-height:40px;display:flex;align-items:center;gap:10px}
+.game-toolbar .status{margin-left:4px}
+.status{min-width:0;margin:0;color:var(--muted);font-size:.84rem;line-height:1.3}
+.playfield-wrap{flex:1;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid rgba(238,233,222,.16);background:var(--bg)}
+#stage{display:block;width:100%;height:100%;border:0;touch-action:none;cursor:none}
+.edge-expand{position:absolute;right:8px;bottom:8px;z-index:8;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(238,233,222,.28);border-radius:6px;background:rgba(37,35,29,.84);color:var(--ink);cursor:pointer}
+.edge-expand svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.workspace.expanded .edge-expand svg{transform:rotate(180deg)}
+.privacy-short{color:var(--muted);font-size:.78rem}
+.writing-toolbar{justify-content:space-between}
+.write-area-wrap{flex:1;min-height:0;display:flex;overflow:hidden}
+#write-area{width:100%;height:100%;min-height:100%;resize:none;outline:none;border:1px solid rgba(238,233,222,.16);border-radius:5px;background:rgba(37,35,29,.44);padding:clamp(16px,3vw,34px);color:var(--ink);font:400 clamp(1rem,2vw,1.16rem)/1.7 Georgia,serif}
+#write-area::placeholder{color:rgba(238,233,222,.36);font-style:italic;transition:opacity .2s ease}
+#write-area:focus::placeholder{opacity:0}
+.privacy-note{flex:0 0 auto;margin:0;padding:0 2px;color:var(--muted);font-size:.72rem;line-height:1.4}
+.tool-status{min-height:1em;font-size:.72rem}
+.draw-toolbar{justify-content:space-between;flex-wrap:wrap}
+.colour-control{position:relative;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.colour-control input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.colour-wheel{width:27px;height:27px;border-radius:50%;border:2px solid var(--ink);background:conic-gradient(#e84c3d,#e8b344,#8aba54,#44a9b5,#5667cc,#b25caf,#e84c3d);box-shadow:0 0 0 2px var(--panel) inset}
+.thickness-control{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.72rem;white-space:nowrap}
+.thickness-control input{width:clamp(70px,13vw,140px);accent-color:var(--accent)}
+.thickness-control output{min-width:18px;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.draw-sheet-wrap{flex:1;min-height:0;min-width:0;display:flex;overflow:hidden;border:1px solid rgba(238,233,222,.2);border-radius:5px;background:#e9e0cf}
+#draw-canvas{display:block;width:100%;height:100%;touch-action:none;background-color:#e9e0cf;background-image:repeating-linear-gradient(0deg,rgba(96,78,54,.025) 0,rgba(96,78,54,.025) 1px,transparent 1px,transparent 4px),radial-gradient(ellipse at 25% 18%,rgba(255,255,255,.24),transparent 55%);cursor:crosshair}
+#draw-canvas.pencil-cursor{cursor:crosshair}
+#draw-canvas.eraser-cursor{cursor:cell}
+.workspace:fullscreen .workspace-bar{padding-top:env(safe-area-inset-top)}
+.workspace:fullscreen .mode-panel{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
 @media(max-width:760px),(pointer:coarse){
-  .shell{width:min(900px,calc(100% - 24px));height:calc(100svh - 24px);min-height:0;margin:12px auto;gap:8px}
-  h1{font-size:clamp(1.8rem,7vw,2.5rem)}
-  .experience-card{padding:12px}
-  .controls{gap:6px;margin:10px 0 6px}
-  .controls button{width:34px;height:34px}
-  .controls #exit-game{width:auto;padding:0 10px}
-  .stage-wrap{min-height:0}
-  canvas#stage{width:100%;height:100%;max-width:100%;aspect-ratio:auto}
-  body.is-playing .shell{position:fixed;inset:0;width:90vw;height:90vh;height:90dvh;max-width:900px;margin:auto}
-  body.is-playing header,body.is-playing footer{display:none}
-  body.is-playing .experience-card{width:100%;height:100%;margin:0;padding:12px;border-radius:6px}
-  body.is-playing .experience-card h2{font-size:clamp(1.1rem,4.5vw,1.5rem)}
-  body.is-playing .experience-card>p{font-size:clamp(.78rem,3vw,.95rem)}
-  body.is-playing .controls{flex-wrap:nowrap;gap:6px;margin:8px 0 5px}
-  body.is-playing .controls button{width:34px;height:34px;flex:0 0 34px}
-  body.is-playing .controls #exit-game{width:auto;flex:0 0 auto}
-  body.is-playing #status{font-size:.78rem;min-height:1.2em;margin-bottom:5px}
-  body.is-playing .stage-wrap{flex:1;min-height:0}
-  body.is-playing canvas#stage{width:100%;height:100%;max-width:100%;aspect-ratio:auto}
+  .workspace{width:92vw;height:90vh;height:90dvh;min-height:300px;border-radius:8px}
+  .workspace.expanded,.workspace:fullscreen{width:100vw;height:100vh;height:100dvh;border-radius:0}
+  .workspace-bar{flex-basis:48px;min-height:48px;gap:8px;padding:0 10px}
+  .workspace-bar h1{font-size:.98rem}
+  .back-link{font-size:.78rem}
+  .back-link svg{width:18px;height:18px}
+  .icon-button{width:34px;height:34px;flex-basis:34px}
+  .workspace-actions{gap:4px}
+  .exit-button{padding:0 8px;font-size:.75rem}
+  .mode-panel{padding:9px 9px 8px;gap:7px}
+  .mode-toolbar{min-height:36px;gap:6px}
+  .status{font-size:.75rem}
+  .privacy-note,.tool-status{font-size:.66rem}
+  .draw-toolbar{gap:5px}
+  .thickness-control{gap:5px;font-size:.66rem}
+  .thickness-control input{width:clamp(54px,17vw,100px)}
+  .colour-control{width:32px;height:32px}
+  .colour-wheel{width:25px;height:25px}
+  .edge-expand{right:5px;bottom:5px;width:26px;height:26px}
+  .privacy-short{font-size:.66rem}
 }
-@media(max-height:620px) and (min-width:761px){
-  .shell{height:calc(100svh - 20px);min-height:0;margin:10px auto;gap:7px}
-  h1{font-size:2rem}
-  .experience-card{padding:12px}
-  .controls{margin:7px 0 4px}
-  #status{margin-bottom:4px}
+@media(max-width:390px){
+  .workspace-bar{gap:5px;padding:0 7px}
+  .back-link span{display:none}
+  .workspace-bar h1{font-size:.9rem}
+  .exit-button{font-size:.7rem;padding:0 6px}
+  .draw-toolbar{flex-wrap:wrap}
 }
