@@ -14,6 +14,7 @@ const back=document.querySelector(".back-link");
 const labels={play:"Ball n Wall",write:"Write",draw:"Draw"};
 document.body.dataset.mode=mode;
 title.textContent=labels[mode];
+document.title=labels[mode]+" — Khel खोज";
 document.querySelectorAll(".mode-panel").forEach(panel=>{panel.hidden=panel.id!=="mode-"+mode;});
 exit.textContent="Exit "+(mode==="play"?"game":mode);
 back.href="https://khelkhojlabs.in/make/";
@@ -165,6 +166,7 @@ if(mode==="draw"){
     canvas.classList.toggle("pencil-cursor",tool==="pencil");
   }
   pencil.addEventListener("click",()=>setTool("pencil"));
+  setTool("pencil");
   eraser.addEventListener("click",()=>setTool("eraser"));
   thickness.addEventListener("input",()=>{thicknessValue.value=thickness.value;});
   function saveDrawing(){
