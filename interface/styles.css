@@ -44,7 +44,7 @@ button,a,input,textarea{font:inherit}
 .thickness-control output{min-width:18px;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
 .draw-sheet-wrap{flex:1;min-height:0;min-width:0;display:flex;overflow:hidden;border:1px solid rgba(238,233,222,.2);border-radius:5px;background:#e9e0cf}
 #draw-canvas{display:block;width:100%;height:100%;touch-action:none;background-color:#e9e0cf;background-image:repeating-linear-gradient(0deg,rgba(96,78,54,.025) 0,rgba(96,78,54,.025) 1px,transparent 1px,transparent 4px),radial-gradient(ellipse at 25% 18%,rgba(255,255,255,.24),transparent 55%);cursor:crosshair}
-#draw-canvas.pencil-cursor{cursor:crosshair}
+#draw-canvas.pencil-cursor{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M5 22L8 14 20 2 26 8 14 20 5 22Z' fill='%23d8bd83' stroke='%23514b42' stroke-width='1.5'/%3E%3Cpath d='M8 14L14 20' stroke='%23514b42' stroke-width='1'/%3E%3C/svg%3E") 4 22,crosshair}
 #draw-canvas.eraser-cursor{cursor:cell}
 .workspace:fullscreen .workspace-bar{padding-top:env(safe-area-inset-top)}
 .workspace:fullscreen .mode-panel{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
@@ -77,3 +77,6 @@ button,a,input,textarea{font:inherit}
   .exit-button{font-size:.7rem;padding:0 6px}
   .draw-toolbar{flex-wrap:wrap}
 }
+
+/* Leave the screen edges available for native browser swipe navigation. */
+.gesture-edge{position:absolute;z-index:12;top:0;bottom:0;width:12px;background:transparent;touch-action:auto}.gesture-left{left:0}.gesture-right{right:0}@media(max-width:760px),(pointer:coarse){.gesture-edge{width:14px}}
