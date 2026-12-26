@@ -10,10 +10,10 @@ canvas.addEventListener("experiencegameover",()=>document.body.classList.add("ga
 start.addEventListener("click",async()=>{
   document.body.classList.add("is-playing");
   try { if(!loaded){await manager.load(createGame01,{id:"game-01",version:"0.6.0"});loaded=true;}
-    manager.start();start.disabled=true;pause.disabled=false;reset.disabled=false;status.textContent="Move the cursor-ball into the ball’s path. Only the wall section hit breaks. Every third successful deflection releases a moving point; collect it with the play ball.";
+    manager.start();start.disabled=true;pause.disabled=false;reset.disabled=false;status.textContent="Move the square deflector into the ball’s path. Only the wall section hit breaks. Every third successful deflection releases a moving point; collect it with the play ball.";
   } catch(e){document.body.classList.remove("is-playing");status.textContent="Could not start: "+e.message;console.error(e);}
 });
-pause.addEventListener("click",()=>{manager.pause();start.disabled=false;start.textContent="Resume";pause.disabled=true;status.textContent="Paused.";});
+pause.addEventListener("click",()=>{if(pause.textContent==="Resume"){manager.start();pause.textContent="Pause";status.textContent="Resumed.";}else{manager.pause();pause.textContent="Resume";status.textContent="Paused.";}});
 reset.addEventListener("click",()=>{document.body.classList.remove("game-over");manager.restart();status.textContent="Restarted.";});
 document.addEventListener("visibilitychange",()=>{if(document.hidden)manager.pause();});
 window.addEventListener("pagehide",()=>manager.unload());
