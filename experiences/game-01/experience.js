@@ -302,24 +302,16 @@ export function createGame01({ canvas, status, storage }) {
     ctx.restore();
   }
 
-  function moveDeflector(point, event) {
-    // Keep the square visibly detached from the touching finger: above it and
-    // shifted toward the centre of the playfield.
-    const rect = canvas.getBoundingClientRect();
-    const isTouch = event?.pointerType === "touch" && rect.width > 0 && rect.height > 0;
-    const offsetX = isTouch
-      ? (point.x < w / 2 ? 64 : -64) * canvas.width / rect.width
-      : 0;
-    const offsetY = isTouch
-      ? (point.y < h / 2 ? -68 : 68) * canvas.height / rect.height
-      : 0;
+  function moveDeflector(point) {
+    // The deflector is centred on the actual canvas pointer coordinate.
+    // InputManager converts CSS pixels to the canvas drawing coordinate space.
     deflector.targetX = clamp(
-      point.x + offsetX,
+      point.x,
       wall.left + deflectorHalfSize,
       wall.right - deflectorHalfSize
     );
     deflector.targetY = clamp(
-      point.y - offsetY,
+      point.y,
       wall.top + deflectorHalfSize,
       wall.bottom - deflectorHalfSize
     );
