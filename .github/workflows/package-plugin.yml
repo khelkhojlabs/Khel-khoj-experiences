@@ -13,6 +13,10 @@ on:
       - "interface/**"
       - "experiences/**"
 
+concurrency:
+  group: khel-khoj-plugin-package
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
