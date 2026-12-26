@@ -27,6 +27,15 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Validate JavaScript and PHP syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            node --input-type=module --check < "$file"
+          done < <(find core experiences -name '*.js' -print0)
+          php -l khel-khoj-experiences.php
+
       - name: Build installable plugin ZIP
         shell: bash
         run: |
