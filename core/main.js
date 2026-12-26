@@ -16,7 +16,7 @@ document.body.dataset.mode=mode;
 title.textContent=labels[mode];
 document.title=labels[mode]+" — Khel खोज";
 document.querySelectorAll(".mode-panel").forEach(panel=>{panel.hidden=panel.id!=="mode-"+mode;});
-exit.textContent="Exit "+(mode==="play"?"game":mode);
+exit.textContent=mode==="play"?"Exit game":"Exit "+mode.charAt(0).toUpperCase()+mode.slice(1);
 back.href="https://khelkhojlabs.in/make/";
 back.setAttribute("aria-label","Back to Make");
 back.addEventListener("click",event=>{event.preventDefault();window.top.location.assign("https://khelkhojlabs.in/make/");});
