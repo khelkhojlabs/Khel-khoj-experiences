@@ -1,13 +1,92 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#25231d"><title>Khel खोज — Experiences</title><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="interface/styles.css?v=12"></head>
-<body><main class="shell"><header><p class="eyebrow">Khel खोज</p><h1>Play &amp; explore</h1><p class="intro">A portable home for interactive experiences.</p></header>
-<section class="experience-card"><h2>Keep the ball alive</h2><p>Move the square. Deflect the ball. Collect points. Avoid the eater.</p>
-<div class="controls">
-<button id="start" type="button" aria-label="Start" title="Start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg></button>
-<button id="pause" type="button" aria-label="Pause" title="Pause" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
-<button id="reset" type="button" aria-label="Restart" title="Restart" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4.5 16a8 8 0 0 0 13.2 2.1L20 15M4 12a8 8 0 0 1 13.5-5.7L20 8"/></svg></button>
-<button id="exit-game" type="button">Exit game</button>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#25231d">
+<title>Khel खोज — Experiences</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="interface/styles.css?v=13">
+</head>
+<body>
+<div class="app-shell">
+  <main class="workspace" id="workspace">
+    <header class="workspace-bar">
+      <a class="back-link" href="https://khelkhojlabs.in/make/" aria-label="Back to Make" title="Back to Make">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg><span>Back</span>
+      </a>
+      <h1 id="workspace-title">Ball n Wall</h1>
+      <div class="workspace-actions">
+        <button id="fullscreen-toggle" class="icon-button" type="button" aria-label="Enter fullscreen" title="Fullscreen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg>
+        </button>
+        <button id="exit-workspace" class="exit-button" type="button">Exit game</button>
+      </div>
+    </header>
+
+    <section id="mode-play" class="mode-panel" aria-label="Ball n Wall">
+      <div class="mode-toolbar game-toolbar">
+        <button id="start" class="icon-button primary-icon" type="button" aria-label="Start" title="Start">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg>
+        </button>
+        <button id="pause" class="icon-button" type="button" aria-label="Pause" title="Pause" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+        </button>
+        <button id="reset" class="icon-button" type="button" aria-label="Restart" title="Restart" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4.5 16a8 8 0 0 0 13.2 2.1L20 15M4 12a8 8 0 0 1 13.5-5.7L20 8"/></svg>
+        </button>
+        <p id="status" class="status" role="status" aria-live="polite">Ready.</p>
+      </div>
+      <div class="playfield-wrap"><canvas id="stage" width="900" height="600" aria-label="Move the square to deflect the ball. Keep it away from the central structure."></canvas></div>
+    </section>
+
+    <section id="mode-write" class="mode-panel" aria-label="Write" hidden>
+      <div class="mode-toolbar writing-toolbar">
+        <span class="privacy-short">Private on this device</span>
+        <div class="tool-actions">
+          <button id="save-note" class="icon-button" type="button" aria-label="Save note" title="Save note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l3 3v15H4V3zM8 3v6h8V3M8 21v-7h8v7"/></svg></button>
+          <button id="clear-note" class="icon-button" type="button" aria-label="Clear writing" title="Clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button>
+          <button id="share-note" class="icon-button" type="button" aria-label="Share writing" title="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"/></svg></button>
+        </div>
+      </div>
+      <div class="write-area-wrap">
+        <textarea id="write-area" spellcheck="true" aria-label="Your writing" placeholder="When did you last play?"></textarea>
+      </div>
+      <p class="privacy-note">Your writing stays in this browser. Nothing is shared or uploaded unless you choose <strong>Share</strong>.</p>
+      <p id="write-status" class="status tool-status" role="status" aria-live="polite">Saved only on this device.</p>
+    </section>
+
+    <section id="mode-draw" class="mode-panel" aria-label="Draw" hidden>
+      <div class="mode-toolbar draw-toolbar">
+        <div class="drawing-tools">
+          <button id="pencil-tool" class="icon-button selected" type="button" aria-label="Pencil" title="Pencil">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16.5 11.8-11.8a2.1 2.1 0 0 1 3 3L7 20H4zM13.5 6.8l3.7 3.7M4 20l3-3"/></svg>
+          </button>
+          <button id="eraser-tool" class="icon-button" type="button" aria-label="Eraser" title="Eraser">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.8 14.2 9.9-10a2 2 0 0 1 2.9 0l3.6 3.6a2 2 0 0 1 0 2.9L11 20H7.8zM10 8l7 7M13 20h8"/></svg>
+          </button>
+          <label class="colour-control" title="Choose colour" aria-label="Choose colour">
+            <input id="draw-colour" type="color" value="#514b42">
+            <span class="colour-wheel" aria-hidden="true"></span>
+          </label>
+        </div>
+        <label class="thickness-control" for="draw-thickness"><span>Thickness</span><input id="draw-thickness" type="range" min="1" max="36" value="5"><output id="thickness-value" for="draw-thickness">5</output></label>
+        <div class="tool-actions">
+          <button id="clear-drawing" class="icon-button" type="button" aria-label="Clear drawing" title="Clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button>
+          <button id="download-drawing" class="icon-button" type="button" aria-label="Download drawing" title="Download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg></button>
+          <button id="share-drawing" class="icon-button" type="button" aria-label="Share drawing" title="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"/></svg></button>
+        </div>
+      </div>
+      <div class="draw-sheet-wrap"><canvas id="draw-canvas" width="1200" height="800" aria-label="Blank drawing sheet. Draw with your finger, mouse or stylus."></canvas></div>
+      <p class="privacy-note">Your drawing stays in this browser. Nothing is shared or uploaded unless you choose <strong>Share</strong>.</p>
+      <p id="draw-status" class="status tool-status" role="status" aria-live="polite">A blank sheet. Start anywhere.</p>
+    </section>
+
+    <button id="edge-expand" class="edge-expand" type="button" aria-label="Expand workspace" title="Expand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg>
+    </button>
+  </main>
 </div>
-<p id="status" role="status" aria-live="polite">Ready.</p>
-<div class="stage-wrap"><canvas id="stage" width="900" height="600" aria-label="Move the square to deflect the ball. The game restarts three seconds after the third life is lost."></canvas></div></section>
-<footer><small>Runs in your browser. Progress storage is device-local.</small></footer></main><script type="module" src="core/main.js?v=12"></script></body></html>
+<script type="module" src="core/main.js?v=13"></script>
+</body>
+</html>
