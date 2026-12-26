@@ -1,13 +1,15 @@
 import { ExperienceManager } from "./experience-manager.js";
 import { LocalStore } from "./storage.js";
 import { registerOfflineSupport } from "./offline.js";
-import { createGame01 } from "../experiences/game-01/experience.js?v=9";
-const canvas=document.querySelector("#stage"), status=document.querySelector("#status");
-const card=document.querySelector(".experience-card");
+import { createGame01 } from "../experiences/game-01/experience.js?v=10";
+
+const canvas=document.querySelector("#stage");
+const status=document.querySelector("#status");
 const manager=new ExperienceManager({canvas,status,storage:new LocalStore()});
-const start=document.querySelector("#start"), pause=document.querySelector("#pause");
-const reset=document.querySelector("#reset"), fullscreen=document.querySelector("#fullscreen-toggle");
-const overlay=document.querySelector("#game-over-overlay");
+const start=document.querySelector("#start");
+const pause=document.querySelector("#pause");
+const reset=document.querySelector("#reset");
+const fullscreen=document.querySelector("#fullscreen-toggle");
 let loaded=false;
 
 function updateFullscreenLabel(){
@@ -15,31 +17,25 @@ function updateFullscreenLabel(){
 }
 canvas.addEventListener("experiencegameover",()=>{
   document.body.classList.add("game-over");
-  overlay.setAttribute("aria-hidden","false");
-  reset.focus();
+});
+canvas.addEventListener("experiencerestart",()=>{
+  document.body.classList.remove("game-over");
+  status.textContent="Move the square. Deflect the ball. Collect points.";
 });
 start.addEventListener("click",async()=>{
   document.body.classList.add("is-playing");
-  // Request native fullscreen directly inside the Start gesture on mobile.
-  // The CSS full-window layout remains as a fallback where the API is unavailable.
-  if(window.matchMedia?.("(max-width: 760px), (pointer: coarse)").matches &&
-     !document.fullscreenElement && card.requestFullscreen){
-    try{
-      card.requestFullscreen().catch(()=>{
-        status.textContent="Using full-window mode. Tap Full screen if supported.";
-      });
-    }catch(e){
-      status.textContent="Using full-window mode. Tap Full screen if supported.";
+  try{
+    if(!loaded){
+      await manager.load(createGame01,{id:"game-01",version:"0.8.0"});
+      loaded=true;
     }
-  }
-  try {
-    if(!loaded){await manager.load(createGame01,{id:"game-01",version:"0.7.0"});loaded=true;}
     manager.active?.resize?.();
     manager.start();
     start.disabled=true;
     pause.disabled=false;
+    reset.disabled=false;
     status.textContent="Move the square. Deflect the ball. Collect points.";
-  } catch(e){
+  }catch(e){
     document.body.classList.remove("is-playing");
     status.textContent="Could not start: "+e.message;
     console.error(e);
@@ -56,13 +52,13 @@ fullscreen.addEventListener("click",async()=>{
   try{
     if(document.fullscreenElement){
       await document.exitFullscreen();
-    }else if(card.requestFullscreen){
-      await card.requestFullscreen();
+    }else if(document.documentElement.requestFullscreen){
+      await document.documentElement.requestFullscreen();
     }else{
-      status.textContent="Native fullscreen is unavailable; the game is using the full window.";
+      status.textContent="Fullscreen is unavailable in this browser.";
     }
   }catch(e){
-    status.textContent="Fullscreen could not be started in this browser.";
+    status.textContent="Fullscreen was blocked. Use the browser's full-screen option.";
   }
 });
 document.addEventListener("fullscreenchange",()=>{
@@ -71,7 +67,6 @@ document.addEventListener("fullscreenchange",()=>{
 });
 reset.addEventListener("click",()=>{
   document.body.classList.remove("game-over");
-  overlay.setAttribute("aria-hidden","true");
   pause.textContent="Pause";
   manager.restart();
   status.textContent="Restarted.";
