@@ -29,13 +29,20 @@ canvas.addEventListener("experiencerestart",()=>{
 });
 start.addEventListener("click",async()=>{
   document.body.classList.add("is-playing");
+  // Request fullscreen synchronously from the Start gesture, before awaiting module loading.
+  let fullscreenAttempt=Promise.resolve(false);
+  if(window.matchMedia?.("(max-width: 760px), (pointer: coarse)").matches&&!document.fullscreenElement&&document.documentElement.requestFullscreen){
+    try{fullscreenAttempt=document.documentElement.requestFullscreen().then(()=>true).catch(()=>false);}catch(e){/* 90%-viewport play mode remains available. */}
+  }
   if(!loaded){
     try{await manager.load(createGame01,{id:"game-01",version:"0.8.1"});loaded=true;}
-    catch(e){document.body.classList.remove("is-playing");status.textContent="Could not start: "+e.message;console.error(e);return;}
+    catch(e){
+      document.body.classList.remove("is-playing");
+      if(document.fullscreenElement){try{await document.exitFullscreen();}catch(exitError){}}
+      status.textContent="Could not start: "+e.message;console.error(e);return;
+    }
   }
-  if(window.matchMedia?.("(max-width: 760px), (pointer: coarse)").matches&&!document.fullscreenElement&&document.documentElement.requestFullscreen){
-    try{await document.documentElement.requestFullscreen();}catch(e){/* 90%-viewport play mode remains available. */}
-  }
+  await fullscreenAttempt;
   manager.active?.resize?.();
   manager.start();
   running=true;start.disabled=true;pause.disabled=false;reset.disabled=false;
