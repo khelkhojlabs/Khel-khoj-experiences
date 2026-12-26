@@ -1,5 +1,5 @@
-const CACHE="khel-khoj-shell-v11";
-const FILES=["./","./index.html?v=10","./manifest.webmanifest","./interface/styles.css","./core/main.js?v=10","./core/experience-manager.js","./core/lifecycle.js","./core/input-manager.js","./core/storage.js","./core/offline.js","./experiences/game-01/experience.js?v=10"];
+const CACHE="khel-khoj-shell-v12";
+const FILES=["./","./index.html?v=12","./manifest.webmanifest","./interface/styles.css?v=12","./core/main.js?v=12","./core/experience-manager.js","./core/lifecycle.js","./core/input-manager.js","./core/storage.js","./core/offline.js","./experiences/game-01/experience.js?v=12","./experiences/game-01/manifest.json"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;e.respondWith(caches.match(e.request).then(hit=>hit||fetch(e.request).then(response=>{const copy=response.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));return response;}).catch(()=>caches.match("./index.html"))));});
