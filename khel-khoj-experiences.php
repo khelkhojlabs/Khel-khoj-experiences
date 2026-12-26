@@ -30,7 +30,7 @@ function khel_khoj_experiences_shortcode( $atts = array() ) {
     $src    = plugin_dir_url( __FILE__ ) . 'index.html';
 
     return sprintf(
-        '<div class="khel-khoj-experiences-embed" style="width:100%%;max-width:100%%;overflow:hidden"><iframe src="%1$s" title="%2$s" loading="lazy" style="display:block;width:100%%;height:%3$dpx;border:0;border-radius:8px" allow="fullscreen"></iframe></div>',
+        '<style>@media (max-width:760px){.khel-khoj-experiences-embed{width:100vw!important;max-width:100vw!important;margin-left:calc(50%% - 50vw)}.khel-khoj-experiences-embed iframe{height:100vh!important;height:100dvh!important;border-radius:0!important}}</style><div class="khel-khoj-experiences-embed" style="width:100%%;max-width:100%%;overflow:hidden"><iframe src="%1$s" title="%2$s" loading="lazy" style="display:block;width:100%%;height:%3$dpx;border:0;border-radius:8px" allow="fullscreen" allowfullscreen></iframe></div>',
         esc_url( $src ),
         esc_attr( $atts['title'] ),
         $height
