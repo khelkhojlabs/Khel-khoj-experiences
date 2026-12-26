@@ -71,7 +71,10 @@ export function createGame01({ canvas, status, storage }) {
   }
 
   function breakWall(side, index) {
-    if (!addOpening(side, index)) return false;
+    if (!addOpening(side, index)) return null;
+    const source = openings.find(
+      (opening) => opening.key === openingKey(side, index)
+    );
 
     // Every broken section creates a second, arbitrary exit elsewhere.
     const candidates = [];
@@ -88,8 +91,7 @@ export function createGame01({ canvas, status, storage }) {
       addOpening(exit.side, exit.index);
     }
 
-    status.textContent = "Wall section broken. A new tunnel exit has opened.";
-    return true;
+    return source;
   }
 
   function pointOnWall(side, index) {
@@ -149,15 +151,25 @@ export function createGame01({ canvas, status, storage }) {
         const opening = openings.find(
           (item) => item.key === openingKey(side, segment)
         );
-        if (opening) enterTunnel(opening);
+        if (opening) return enterTunnel(opening);
       }
-      return;
+      // Avoid pinning the ball against an opening during the cooldown.
+      if (axis === "x") ball.vx *= -0.88;
+      else ball.vy *= -0.88;
+      return false;
     }
 
-    // First contact breaks the section; the ball still rebounds from it.
-    breakWall(side, segment);
+    // Break on impact and use the newly created opening immediately.
+    const source = breakWall(side, segment);
+    if (source && enterTunnel(source)) {
+      status.textContent =
+        "Wall broken. The ball travelled through the new tunnel.";
+      return true;
+    }
+
     if (axis === "x") ball.vx *= -0.88;
     else ball.vy *= -0.88;
+    return false;
   }
 
   function drawWall() {
@@ -279,24 +291,29 @@ export function createGame01({ canvas, status, storage }) {
     const topEdge = wall.top + ballRadius;
     const bottomEdge = wall.bottom - ballRadius;
 
+    let teleported = false;
     if (ball.x <= leftEdge) {
       const segment = getSegment("left", ball.x, ball.y);
       ball.x = leftEdge;
-      handleWallContact("left", segment, "x");
+      teleported = handleWallContact("left", segment, "x");
     } else if (ball.x >= rightEdge) {
       const segment = getSegment("right", ball.x, ball.y);
       ball.x = rightEdge;
-      handleWallContact("right", segment, "x");
+      teleported = handleWallContact("right", segment, "x");
     }
 
-    if (ball.y <= topEdge) {
-      const segment = getSegment("top", ball.x, ball.y);
-      ball.y = topEdge;
-      handleWallContact("top", segment, "y");
-    } else if (ball.y >= bottomEdge) {
-      const segment = getSegment("bottom", ball.x, ball.y);
-      ball.y = bottomEdge;
-      handleWallContact("bottom", segment, "y");
+    // A tunnel crossing changes both coordinates; don't test a second wall
+    // using the ball's new position in the same frame.
+    if (!teleported) {
+      if (ball.y <= topEdge) {
+        const segment = getSegment("top", ball.x, ball.y);
+        ball.y = topEdge;
+        teleported = handleWallContact("top", segment, "y");
+      } else if (ball.y >= bottomEdge) {
+        const segment = getSegment("bottom", ball.x, ball.y);
+        ball.y = bottomEdge;
+        teleported = handleWallContact("bottom", segment, "y");
+      }
     }
 
     ball.x = clamp(ball.x, leftEdge, rightEdge);
