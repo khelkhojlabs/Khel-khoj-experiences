@@ -583,7 +583,6 @@ export function createGame01({ canvas, status, storage }) {
     let teleported = false;
     if (ball.x <= leftEdge) {
       const fraction = wallFraction("left", ball.x, ball.y);
-      const index = getWallIndex("left", fraction);
       ball.x = leftEdge;
       teleported = handleWallContact("left", fraction, "x");
     } else if (ball.x >= rightEdge) {
