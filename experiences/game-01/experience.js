@@ -3,12 +3,13 @@ import { InputManager } from "../../core/input-manager.js";
 
 /*
  * Game 01
- * - The cursor/touch position controls a circular deflector.
- * - A solid wall hit breaks that entire side and deflects the ball.
- * - Tunnel travel happens only when the ball later hits an open side.
- * - Tunnel destinations prefer the opposite open side, then any other
- *   open side. Destination selection is deterministic.
- * - The eater ends the game immediately; there are no lives.
+ * A 12-part perimeter lets each wall impact remove only the segment touched.
+ * Openings become tunnel entrances only after they exist. Tunnels prefer the
+ * corresponding gap on the opposite wall, then another existing gap.
+ *
+ * Every third successful cursor-ball deflection releases a moving point.
+ * Collectible values compound by doubling at each three-deflection milestone:
+ * 1, 2, 4, 8, ...
  */
 export function createGame01({ canvas, status, storage }) {
   const ctx = canvas.getContext("2d");
@@ -23,6 +24,7 @@ export function createGame01({ canvas, status, storage }) {
   const ballRadius = 12;
   const deflectorRadius = ballRadius * 1.3;
   const eaterRadius = 48;
+  const wallSegments = 12;
   const sideNames = ["top", "right", "bottom", "left"];
   const oppositeSide = {
     top: "bottom",
@@ -37,22 +39,38 @@ export function createGame01({ canvas, status, storage }) {
     y: h * 0.82,
     vx: 0,
     vy: 0,
+    previousX: w * 0.5,
+    previousY: h * 0.82,
     lastTime: 0,
     visible: true
   };
+
   let walls = makeWalls();
   let openings = [];
+  let movingPoints = [];
+  let totalScore = 0;
+  let consecutiveDeflections = 0;
   let tunnelCooldown = 0;
   let gameOver = false;
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const random = (min, max) => min + Math.random() * (max - min);
 
   function makeWalls() {
-    return { top: true, right: true, bottom: true, left: true };
+    return {
+      top: Array(wallSegments).fill(true),
+      right: Array(wallSegments).fill(true),
+      bottom: Array(wallSegments).fill(true),
+      left: Array(wallSegments).fill(true)
+    };
   }
 
-  function isOpen(side) {
-    return walls[side] === false;
+  function getWallIndex(side, fraction) {
+    return clamp(Math.floor(fraction * wallSegments), 0, wallSegments - 1);
+  }
+
+  function isGap(side, index) {
+    return walls[side][index] === false;
   }
 
   function wallFraction(side, x, y) {
@@ -61,11 +79,12 @@ export function createGame01({ canvas, status, storage }) {
         ? (x - wall.left) / (wall.right - wall.left)
         : (y - wall.top) / (wall.bottom - wall.top),
       0,
-      1
+      0.999999
     );
   }
 
-  function pointOnWall(side, fraction) {
+  function pointOnWall(side, index) {
+    const fraction = (index + 0.5) / wallSegments;
     if (side === "top") {
       return { x: wall.left + fraction * (wall.right - wall.left), y: wall.top };
     }
@@ -85,30 +104,50 @@ export function createGame01({ canvas, status, storage }) {
     return { nx: -1, ny: 0, tx: 0, ty: 1 };
   }
 
-  function breakWall(side, fraction) {
-    if (isOpen(side)) return null;
+  function breakWall(side, index) {
+    if (isGap(side, index)) return null;
 
-    // A hit removes the entire wall, not just a small section.
-    walls[side] = false;
-    const opening = { side, fraction };
+    // Only the segment hit by the ball is removed: 1/12 (about 8.3%) of
+    // this wall's length. The remaining eleven segments stay intact.
+    walls[side][index] = false;
+    const opening = {
+      side,
+      index,
+      fraction: (index + 0.5) / wallSegments
+    };
     openings.push(opening);
     status.textContent =
-      "The " + side + " wall broke completely. The ball was deflected.";
+      "A section of the " + side + " wall broke. The ball was deflected.";
     return opening;
   }
 
-  function enterTunnel(source, incomingFraction) {
+  function findTunnelDestination(source, incomingFraction) {
     const preferredSide = oppositeSide[source.side];
-    let destination = openings.find(
-      (opening) => opening.side === preferredSide
-    );
-
-    // If the opposite wall has no opening, use the first other open wall.
-    if (!destination) {
-      destination = openings.find(
-        (opening) => opening.side !== source.side
+    const oppositeGaps = openings
+      .filter((opening) => opening.side === preferredSide)
+      .sort(
+        (a, b) =>
+          Math.abs(a.fraction - incomingFraction) -
+          Math.abs(b.fraction - incomingFraction)
       );
-    }
+
+    if (oppositeGaps.length) return oppositeGaps[0];
+
+    // No opposite-side gap exists: choose the first other existing gap in
+    // stable side/index order. Never create a new gap during tunnel travel.
+    return (
+      openings
+        .filter((opening) => opening !== source)
+        .sort((a, b) => {
+          const sideDifference =
+            sideNames.indexOf(a.side) - sideNames.indexOf(b.side);
+          return sideDifference || a.index - b.index;
+        })[0] || null
+    );
+  }
+
+  function enterTunnel(source, incomingFraction) {
+    const destination = findTunnelDestination(source, incomingFraction);
     if (!destination) return false;
 
     const sourceBasis = wallBasis(source.side);
@@ -119,8 +158,7 @@ export function createGame01({ canvas, status, storage }) {
       ball.vx * sourceBasis.tx + ball.vy * sourceBasis.ty;
     const normalSpeed = Math.max(1.5, Math.abs(outwardSpeed));
 
-    // Reorient the velocity through the tunnel without changing the ball's
-    // appearance or choosing a random destination.
+    // Keep the same ball and its appearance; rotate its travel through the gap.
     ball.vx =
       -destinationBasis.nx * normalSpeed +
       destinationBasis.tx * tangentSpeed;
@@ -128,13 +166,7 @@ export function createGame01({ canvas, status, storage }) {
       -destinationBasis.ny * normalSpeed +
       destinationBasis.ty * tangentSpeed;
 
-    const targetFraction =
-      destination.side === preferredSide
-        ? incomingFraction
-        : destination.fraction;
-    const point = pointOnWall(destination.side, targetFraction);
-
-    // Place the ball just inside the destination wall.
+    const point = pointOnWall(destination.side, destination.index);
     ball.x = point.x - destinationBasis.nx * (ballRadius + 3);
     ball.y = point.y - destinationBasis.ny * (ballRadius + 3);
     tunnelCooldown = 0.18;
@@ -151,23 +183,27 @@ export function createGame01({ canvas, status, storage }) {
   }
 
   function handleWallContact(side, fraction, axis) {
-    if (isOpen(side)) {
+    const index = getWallIndex(side, fraction);
+
+    if (isGap(side, index)) {
       if (tunnelCooldown <= 0) {
-        const source = openings.find((opening) => opening.side === side);
+        const source = openings.find(
+          (opening) => opening.side === side && opening.index === index
+        );
         if (source && enterTunnel(source, fraction)) return true;
       }
 
-      // An isolated opening has no connected destination yet.
+      // If this is the only gap, or the tunnel is cooling down, rebound.
       bounceFromWall(axis);
-      if (tunnelCooldown <= 0 && openings.length < 2) {
+      if (openings.length < 2 && tunnelCooldown <= 0) {
         status.textContent =
-          "This wall is open. Break another wall to create a tunnel exit.";
+          "This gap has no exit yet. Break another wall section to connect a tunnel.";
       }
       return false;
     }
 
-    // First impact destroys the complete side but reflects the ball.
-    breakWall(side, fraction);
+    // Breaking a solid segment does not itself transport the ball.
+    breakWall(side, index);
     bounceFromWall(axis);
     return false;
   }
@@ -177,22 +213,38 @@ export function createGame01({ canvas, status, storage }) {
     ctx.strokeStyle = "#a99d83";
     ctx.lineWidth = 5;
     ctx.lineCap = "butt";
-    ctx.lineJoin = "miter";
-
-    const segments = {
-      top: [wall.left, wall.top, wall.right, wall.top],
-      right: [wall.right, wall.top, wall.right, wall.bottom],
-      bottom: [wall.left, wall.bottom, wall.right, wall.bottom],
-      left: [wall.left, wall.top, wall.left, wall.bottom]
-    };
 
     for (const side of sideNames) {
-      if (isOpen(side)) continue;
-      const [x1, y1, x2, y2] = segments[side];
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
+      for (let index = 0; index < wallSegments; index += 1) {
+        if (isGap(side, index)) continue;
+
+        const startFraction = index / wallSegments;
+        const endFraction = (index + 1) / wallSegments;
+        const inset = 3;
+        let x1;
+        let y1;
+        let x2;
+        let y2;
+
+        if (side === "top" || side === "bottom") {
+          const y = side === "top" ? wall.top : wall.bottom;
+          const length = wall.right - wall.left;
+          x1 = wall.left + startFraction * length + inset;
+          x2 = wall.left + endFraction * length - inset;
+          y1 = y2 = y;
+        } else {
+          const x = side === "left" ? wall.left : wall.right;
+          const length = wall.bottom - wall.top;
+          y1 = wall.top + startFraction * length + inset;
+          y2 = wall.top + endFraction * length - inset;
+          x1 = x2 = x;
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -217,12 +269,12 @@ export function createGame01({ canvas, status, storage }) {
     const frameScale = elapsed / 16;
 
     deflector.vx = clamp(
-      (deflector.x - (deflector.previousX ?? deflector.x)) / frameScale,
+      (deflector.x - deflector.previousX) / frameScale,
       -16,
       16
     );
     deflector.vy = clamp(
-      (deflector.y - (deflector.previousY ?? deflector.y)) / frameScale,
+      (deflector.y - deflector.previousY) / frameScale,
       -16,
       16
     );
@@ -232,12 +284,38 @@ export function createGame01({ canvas, status, storage }) {
     deflector.visible = true;
   }
 
+  function spawnPoint() {
+    const value = Math.pow(2, Math.floor((consecutiveDeflections - 1) / 3));
+    const radius = 9;
+    const side = sideNames[Math.floor(Math.random() * sideNames.length)];
+    const fraction = random(0.12, 0.88);
+    const position = pointOnWall(side, fraction);
+    const basis = wallBasis(side);
+    const inwardX = -basis.nx;
+    const inwardY = -basis.ny;
+    const tangentDirection = Math.random() < 0.5 ? -1 : 1;
+    const tangentSpeed = random(1.8, 2.8);
+    const inwardSpeed = random(0.5, 1.2);
+
+    movingPoints.push({
+      x: position.x + inwardX * (radius + 6),
+      y: position.y + inwardY * (radius + 6),
+      vx: inwardX * inwardSpeed + basis.tx * tangentSpeed * tangentDirection,
+      vy: inwardY * inwardSpeed + basis.ty * tangentSpeed * tangentDirection,
+      radius,
+      value
+    });
+
+    status.textContent =
+      "A " + value + "-point token appeared. Keep the deflections going.";
+  }
+
   function deflectBall() {
     if (!deflector.visible) return false;
 
-    let dx = ball.x - deflector.x;
-    let dy = ball.y - deflector.y;
-    let distance = Math.hypot(dx, dy);
+    const dx = ball.x - deflector.x;
+    const dy = ball.y - deflector.y;
+    const distance = Math.hypot(dx, dy);
     const minimumDistance = ballRadius + deflectorRadius;
 
     if (distance >= minimumDistance) return false;
@@ -253,8 +331,6 @@ export function createGame01({ canvas, status, storage }) {
       ny = -ball.vy / speed;
     }
 
-    // Separate the circles so the ball cannot remain embedded in the
-    // deflector. Only reflect when the ball is moving into it.
     ball.x = deflector.x + nx * (minimumDistance + 0.25);
     ball.y = deflector.y + ny * (minimumDistance + 0.25);
 
@@ -275,10 +351,91 @@ export function createGame01({ canvas, status, storage }) {
       -14,
       14
     );
-    status.textContent = "Deflected. Move the cursor-ball to steer.";
+
+    consecutiveDeflections += 1;
+    status.textContent =
+      "Deflection " + consecutiveDeflections + ". Keep the streak alive.";
+    if (consecutiveDeflections % 3 === 0) spawnPoint();
+
     deflector.vx = 0;
     deflector.vy = 0;
     return true;
+  }
+
+  function updateMovingPoints(frameScale) {
+    const leftEdge = wall.left + 9;
+    const rightEdge = wall.right - 9;
+    const topEdge = wall.top + 9;
+    const bottomEdge = wall.bottom - 9;
+
+    for (let index = movingPoints.length - 1; index >= 0; index -= 1) {
+      const point = movingPoints[index];
+      point.x += point.vx * frameScale;
+      point.y += point.vy * frameScale;
+
+      // Points ricochet from the playfield perimeter. They are deliberately
+      // not tested against the cursor-deflector, so it cannot absorb them.
+      if (point.x < leftEdge) {
+        point.x = leftEdge;
+        point.vx = Math.abs(point.vx);
+      } else if (point.x > rightEdge) {
+        point.x = rightEdge;
+        point.vx = -Math.abs(point.vx);
+      }
+      if (point.y < topEdge) {
+        point.y = topEdge;
+        point.vy = Math.abs(point.vy);
+      } else if (point.y > bottomEdge) {
+        point.y = bottomEdge;
+        point.vy = -Math.abs(point.vy);
+      }
+
+      // Hitting the central structure destroys a token without awarding it.
+      if (
+        Math.hypot(point.x - w / 2, point.y - h / 2) <
+        eaterRadius + point.radius
+      ) {
+        movingPoints.splice(index, 1);
+        continue;
+      }
+
+      // Only the play ball collects a token and adds its value to the score.
+      if (
+        Math.hypot(point.x - ball.x, point.y - ball.y) <
+        point.radius + ballRadius
+      ) {
+        totalScore += point.value;
+        status.textContent =
+          "Collected +" + point.value + ". Total score: " + totalScore + ".";
+        movingPoints.splice(index, 1);
+      }
+    }
+  }
+
+  function drawMovingPoints() {
+    for (const point of movingPoints) {
+      const gradient = ctx.createRadialGradient(
+        point.x - 3,
+        point.y - 3,
+        1,
+        point.x,
+        point.y,
+        point.radius
+      );
+      gradient.addColorStop(0, "#fff3bf");
+      gradient.addColorStop(1, "#c58e42");
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, point.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#f2d99d";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = "#392d1f";
+      ctx.font = "bold 10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(String(point.value), point.x, point.y + 3.5);
+    }
   }
 
   function drawBall() {
@@ -333,6 +490,19 @@ export function createGame01({ canvas, status, storage }) {
     ctx.restore();
   }
 
+  function drawScore() {
+    ctx.save();
+    ctx.fillStyle = "#d9cba9";
+    ctx.font = "600 13px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(
+      "SCORE " + totalScore + "     DEFLECTION STREAK " + consecutiveDeflections,
+      wall.left + 4,
+      wall.top + 24
+    );
+    ctx.restore();
+  }
+
   function drawGameOver() {
     ctx.save();
     ctx.fillStyle = "rgba(20, 18, 15, 0.72)";
@@ -343,7 +513,8 @@ export function createGame01({ canvas, status, storage }) {
     ctx.fillText("GAME OVER", w / 2, h / 2 - 10);
     ctx.font = "17px system-ui, sans-serif";
     ctx.fillText("The eater caught the ball.", w / 2, h / 2 + 22);
-    ctx.fillText("Press Restart to play again.", w / 2, h / 2 + 49);
+    ctx.fillText("Final score: " + totalScore, w / 2, h / 2 + 48);
+    ctx.fillText("Press Restart to play again.", w / 2, h / 2 + 74);
     ctx.restore();
   }
 
@@ -363,6 +534,8 @@ export function createGame01({ canvas, status, storage }) {
     ctx.textAlign = "center";
     ctx.fillText("EATER", w / 2, h / 2 + 4);
 
+    drawScore();
+    drawMovingPoints();
     drawBall();
     drawDeflector();
 
@@ -373,6 +546,9 @@ export function createGame01({ canvas, status, storage }) {
     ball = { x: w * 0.2, y: h * 0.72, vx: 2.2, vy: -1.1 };
     walls = makeWalls();
     openings = [];
+    movingPoints = [];
+    totalScore = 0;
+    consecutiveDeflections = 0;
     tunnelCooldown = 0;
     gameOver = false;
 
@@ -386,7 +562,7 @@ export function createGame01({ canvas, status, storage }) {
     deflector.visible = true;
 
     status.textContent =
-      "Move the cursor-ball or touch point into the ball's path to deflect it.";
+      "Move the cursor-ball into the play ball's path. Collect the moving points.";
     draw();
   }
 
@@ -407,6 +583,7 @@ export function createGame01({ canvas, status, storage }) {
     let teleported = false;
     if (ball.x <= leftEdge) {
       const fraction = wallFraction("left", ball.x, ball.y);
+      const index = getWallIndex("left", fraction);
       ball.x = leftEdge;
       teleported = handleWallContact("left", fraction, "x");
     } else if (ball.x >= rightEdge) {
@@ -433,6 +610,8 @@ export function createGame01({ canvas, status, storage }) {
     deflectBall();
     deflector.vx *= 0.72;
     deflector.vy *= 0.72;
+
+    updateMovingPoints(frameScale);
 
     if (
       Math.hypot(ball.x - w / 2, ball.y - h / 2) <
