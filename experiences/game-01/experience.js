@@ -638,11 +638,9 @@ export function createGame01({ canvas, status, storage }) {
     ctx.fillStyle = "#f1e9d9";
     ctx.textAlign = "center";
     ctx.font = "bold 34px system-ui, sans-serif";
-    ctx.fillText("GAME OVER", w / 2, h / 2 - 64);
+    ctx.fillText("GAME OVER", w / 2, h / 2 - 78);
     ctx.font = "17px system-ui, sans-serif";
-    ctx.fillText("The eater caught the ball.", w / 2, h / 2 - 30);
-    ctx.fillText("Final score: " + totalScore, w / 2, h / 2 - 4);
-    ctx.fillText("All three lives are gone.", w / 2, h / 2 + 60);
+    ctx.fillText("Final score: " + totalScore, w / 2, h / 2 - 44);
     ctx.restore();
   }
 
