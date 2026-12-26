@@ -1,7 +1,7 @@
 {
   "id":"game-01",
   "name":"Keep the ball alive",
-  "version":"0.4.0",
+  "version":"0.5.0",
   "renderer":"canvas",
   "offline":true,
   "storage":"local",
