@@ -6,7 +6,7 @@ button,a,input,textarea{font:inherit}
 .app-shell{width:100%;height:100vh;height:100dvh;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .workspace{position:relative;width:min(1180px,92vw);height:min(90vh,90dvh);max-height:900px;min-height:320px;display:flex;flex-direction:column;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 45px rgba(0,0,0,.2)}
 .workspace.expanded,.workspace:fullscreen{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;min-height:0;border:0;border-radius:0;box-shadow:none}
-.workspace-bar{flex:0 0 52px;min-height:52px;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid rgba(238,233,222,.12);background:rgba(20,19,16,.22)}
+.workspace-bar{position:relative;z-index:5;flex:0 0 52px;min-height:52px;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid rgba(238,233,222,.12);background:rgba(20,19,16,.22)}
 .back-link{display:inline-flex;align-items:center;gap:5px;color:var(--ink);text-decoration:none;font-size:.84rem;white-space:nowrap}
 .back-link svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .workspace-bar h1{flex:1;min-width:0;margin:0;font-size:1.08rem;font-weight:600;letter-spacing:.01em;line-height:1.2}
@@ -42,7 +42,7 @@ button,a,input,textarea{font:inherit}
 .thickness-control{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.72rem;white-space:nowrap}
 .thickness-control input{width:clamp(70px,13vw,140px);accent-color:var(--accent)}
 .thickness-control output{min-width:18px;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
-.draw-sheet-wrap{flex:1;min-height:0;min-width:0;display:flex;overflow:hidden;border:1px solid rgba(238,233,222,.2);border-radius:5px;background:#e9e0cf}
+.draw-sheet-wrap{position:relative;flex:1;min-height:0;min-width:0;display:flex;overflow:hidden;border:1px solid rgba(238,233,222,.2);border-radius:5px;background:#e9e0cf}.draw-prompt{position:absolute;z-index:2;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(81,75,66,.28);font:italic 1.1rem Georgia,serif;pointer-events:none;transition:opacity .22s ease}.draw-prompt.gone{opacity:0}
 #draw-canvas{display:block;width:100%;height:100%;touch-action:none;background-color:#e9e0cf;background-image:repeating-linear-gradient(0deg,rgba(96,78,54,.025) 0,rgba(96,78,54,.025) 1px,transparent 1px,transparent 4px),radial-gradient(ellipse at 25% 18%,rgba(255,255,255,.24),transparent 55%);cursor:crosshair}
 #draw-canvas.pencil-cursor{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M5 22L8 14 20 2 26 8 14 20 5 22Z' fill='%23d8bd83' stroke='%23514b42' stroke-width='1.5'/%3E%3Cpath d='M8 14L14 20' stroke='%23514b42' stroke-width='1'/%3E%3C/svg%3E") 4 22,crosshair}
 #draw-canvas.eraser-cursor{cursor:cell}
@@ -79,4 +79,4 @@ button,a,input,textarea{font:inherit}
 }
 
 /* Leave the screen edges available for native browser swipe navigation. */
-.gesture-edge{position:absolute;z-index:12;top:0;bottom:0;width:12px;background:transparent;touch-action:auto}.gesture-left{left:0}.gesture-right{right:0}@media(max-width:760px),(pointer:coarse){.gesture-edge{width:14px}}
+.gesture-edge{position:absolute;z-index:4;top:0;bottom:0;width:20px;background:transparent;touch-action:auto}.gesture-left{left:0}.gesture-right{right:0}@media(max-width:760px),(pointer:coarse){.gesture-edge{width:20px}}
