@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Khel खोज Experiences
  * Description: Full-screen Write, Draw and Ball n Wall interaction spaces for Khel खोज.
- * Version: 0.7.0
+ * Version: 0.8.0
  * Author: Khel खोज
  * License: GPL-2.0-or-later
  */
@@ -33,7 +33,7 @@ function khel_khoj_experiences_shortcode( $atts = array() ) {
 
     $height = absint( $atts['height'] );
     $height = min( 1600, max( 420, $height ) );
-    $src    = plugin_dir_url( __FILE__ ) . 'index.html?mode=' . rawurlencode( $mode ) . '&v=17';
+    $src    = plugin_dir_url( __FILE__ ) . 'index.html?mode=' . rawurlencode( $mode ) . '&v=18';
 
     return sprintf(
         '<style>.khel-khoj-experiences-embed{width:100%%;max-width:100%%;overflow:hidden}.khel-khoj-experiences-embed iframe{display:block;width:100%%;height:min(%3$dpx,100dvh);border:0;border-radius:8px}@media(max-width:760px){.khel-khoj-experiences-embed{width:100vw!important;max-width:100vw!important;margin-left:calc(50%% - 50vw)}.khel-khoj-experiences-embed iframe{height:100vh!important;height:100dvh!important;border-radius:0!important}body.admin-bar .khel-khoj-experiences-embed iframe{height:calc(100vh - 46px)!important;height:calc(100dvh - 46px)!important}}</style><div class="khel-khoj-experiences-embed"><iframe src="%1$s" title="%2$s" loading="eager" allow="fullscreen; clipboard-write; web-share" allowfullscreen></iframe></div>',
@@ -51,9 +51,9 @@ function khel_khoj_experiences_enqueue_make_launcher() {
     if ( is_page( 'make' ) ) {
         wp_enqueue_script(
             'khel-khoj-make-play-launcher',
-            plugin_dir_url( __FILE__ ) . 'core/launch-play.js?v=17',
+            plugin_dir_url( __FILE__ ) . 'core/launch-play.js?v=18',
             array(),
-            '0.7.0',
+            '0.8.0',
             true
         );
     }
