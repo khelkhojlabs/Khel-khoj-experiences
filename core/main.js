@@ -5,6 +5,7 @@ import { createGame01 } from "../experiences/game-01/experience.js?v=14";
 
 const params=new URLSearchParams(window.location.search);
 const mode=["play","write","draw"].includes(params.get("mode"))?params.get("mode"):"play";
+const autostart=mode==="play"&&params.get("autostart")==="1";
 const workspace=document.querySelector("#workspace");
 const title=document.querySelector("#workspace-title");
 const fullscreen=document.querySelector("#fullscreen-toggle");
@@ -27,7 +28,9 @@ const fullIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16
 const exitFullIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v6H3M15 3v6h6M3 15h6v6M21 15h-6v6"/></svg>';
 
 function updateViewControls(){
-  const full=Boolean(document.fullscreenElement);
+  let hostedFull=false;
+  try{hostedFull=window.parent!==window&&window.parent.document.fullscreenElement===window.frameElement;}catch(error){}
+  const full=Boolean(document.fullscreenElement)||hostedFull;
   fullscreen.innerHTML=full?exitFullIcon:fullIcon;
   fullscreen.setAttribute("aria-label",full?"Exit fullscreen":"Enter fullscreen");
   fullscreen.title=full?"Exit fullscreen":"Fullscreen";
@@ -44,7 +47,10 @@ edgeExpand.addEventListener("click",()=>{
 });
 fullscreen.addEventListener("click",async()=>{
   try{
-    if(document.fullscreenElement) await document.exitFullscreen();
+    let hostedFull=false;
+    try{hostedFull=window.parent!==window&&window.parent.document.fullscreenElement===window.frameElement;}catch(error){}
+    if(hostedFull) await window.parent.document.exitFullscreen();
+    else if(document.fullscreenElement) await document.exitFullscreen();
     else if(workspace.requestFullscreen) await workspace.requestFullscreen();
   }catch(error){
     workspace.classList.add("expanded");
@@ -81,24 +87,26 @@ if(mode==="play"){
   canvas.addEventListener("experiencerestart",()=>{
     status.textContent="A new round. Keep the ball away from the wall eater.";
   });
-  start.addEventListener("click",async()=>{
-    // Request fullscreen before awaiting module loading so the browser still
-    // recognises the tap as the user's direct fullscreen gesture.
-    let fullRequest=Promise.resolve();
-    if(!document.fullscreenElement&&workspace.requestFullscreen){
-      try{fullRequest=workspace.requestFullscreen().catch(()=>{});}catch(error){}
+  async function beginGame({requestFull=false,hideStart=false}={}){
+    if(requestFull&&!document.fullscreenElement&&workspace.requestFullscreen){
+      try{await workspace.requestFullscreen();}catch(error){}
     }
     start.disabled=true;
+    if(hideStart)start.hidden=true;
     if(!loaded){
       try{await manager.load(createGame01,{id:"game-01",version:"0.9.0"});loaded=true;}
-      catch(error){start.disabled=false;status.textContent="Could not start: "+error.message;console.error(error);return;}
+      catch(error){start.disabled=false;start.hidden=false;status.textContent="Could not start: "+error.message;console.error(error);return;}
     }
-    await fullRequest;
     manager.active?.resize?.();
     manager.start();running=true;pause.disabled=false;reset.disabled=false;
     setPauseButton(false);
     status.textContent="Keep the ball moving. Watch for openings.";
-  });
+  }
+  start.addEventListener("click",()=>beginGame({requestFull:true}));
+  if(autostart){
+    workspace.classList.add("hosted-fullscreen","expanded");
+    beginGame({hideStart:true});
+  }
   pause.addEventListener("click",()=>{
     if(!running)return;
     if(paused){manager.start();setPauseButton(false);status.textContent="Resumed.";}
