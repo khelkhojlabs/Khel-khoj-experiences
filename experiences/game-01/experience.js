@@ -20,15 +20,14 @@ export function createGame01({ canvas, status, storage }) {
   // On touch-sized screens the playfield adopts the viewport's aspect ratio.
   const mobileViewport = window.matchMedia?.("(max-width: 760px), (pointer: coarse)").matches;
   if (mobileViewport) {
-    const bounds = canvas.getBoundingClientRect();
-    if (bounds.width > 0 && bounds.height > 0) {
-      const logicalHeight = 900;
-      canvas.height = logicalHeight;
-      canvas.width = Math.max(320, Math.round(logicalHeight * bounds.width / bounds.height));
-    }
+    const logicalHeight = 900;
+    const viewportWidth = window.innerWidth || 390;
+    const viewportHeight = window.innerHeight || 844;
+    canvas.height = logicalHeight;
+    canvas.width = Math.max(320, Math.round(logicalHeight * viewportWidth / viewportHeight));
   }
-  const w = canvas.width;
-  const h = canvas.height;
+  let w = canvas.width;
+  let h = canvas.height;
 
   const wall = { left: 36, right: w - 36, top: 36, bottom: h - 36 };
   const ballRadius = 12;
@@ -68,6 +67,44 @@ export function createGame01({ canvas, status, storage }) {
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const random = (min, max) => min + Math.random() * (max - min);
+
+  function resizeCanvas() {
+    if (!mobileViewport) return;
+    const nextHeight = 900;
+    const viewportWidth = window.innerWidth || 390;
+    const viewportHeight = window.innerHeight || 844;
+    const nextWidth = Math.max(320, Math.round(nextHeight * viewportWidth / viewportHeight));
+    if (nextWidth === w && nextHeight === h) return;
+
+    const scaleX = nextWidth / w;
+    const scaleY = nextHeight / h;
+    ball.x *= scaleX;
+    ball.y *= scaleY;
+    ball.vx *= scaleX;
+    ball.vy *= scaleY;
+    deflector.x *= scaleX;
+    deflector.y *= scaleY;
+    deflector.previousX *= scaleX;
+    deflector.previousY *= scaleY;
+    deflector.vx *= scaleX;
+    deflector.vy *= scaleY;
+    for (const point of movingPoints) {
+      point.x *= scaleX;
+      point.y *= scaleY;
+      point.vx *= scaleX;
+      point.vy *= scaleY;
+    }
+
+    w = nextWidth;
+    h = nextHeight;
+    canvas.width = w;
+    canvas.height = h;
+    wall.left = 36;
+    wall.right = w - 36;
+    wall.top = 36;
+    wall.bottom = h - 36;
+    draw();
+  }
 
   function makeWalls() {
     return {
@@ -263,14 +300,18 @@ export function createGame01({ canvas, status, storage }) {
   }
 
   function moveDeflector(point, event) {
-    // Offset touch control above the finger so the square remains visible.
+    // Keep the square visibly detached from the touching finger: above it and
+    // shifted toward the centre of the playfield.
     const rect = canvas.getBoundingClientRect();
-    const touchOffsetY = event?.pointerType === "touch" && rect.height > 0
-      ? 52 * canvas.height / rect.height
+    const isTouch = event?.pointerType === "touch" && rect.width > 0 && rect.height > 0;
+    const offsetX = isTouch
+      ? (point.x < w / 2 ? 64 : -64) * canvas.width / rect.width
       : 0;
-    const targetY = point.y - touchOffsetY;
+    const offsetY = isTouch ? 68 * canvas.height / rect.height : 0;
+    const targetX = point.x + offsetX;
+    const targetY = point.y - offsetY;
     deflector.x = clamp(
-      point.x,
+      targetX,
       wall.left + deflectorHalfSize,
       wall.right - deflectorHalfSize
     );
@@ -322,11 +363,68 @@ export function createGame01({ canvas, status, storage }) {
       vx: inwardX * inwardSpeed + basis.tx * tangentSpeed * tangentDirection,
       vy: inwardY * inwardSpeed + basis.ty * tangentSpeed * tangentDirection,
       radius,
-      value
+      value,
+      hits: 0
     });
 
     status.textContent =
       "A " + value + "-point token appeared. Keep the deflections going.";
+  }
+
+  function deflectPoint(point) {
+    const left = deflector.x - deflectorHalfSize;
+    const right = deflector.x + deflectorHalfSize;
+    const top = deflector.y - deflectorHalfSize;
+    const bottom = deflector.y + deflectorHalfSize;
+    const nearestX = clamp(point.x, left, right);
+    const nearestY = clamp(point.y, top, bottom);
+    const dx = point.x - nearestX;
+    const dy = point.y - nearestY;
+    const distance = Math.hypot(dx, dy);
+
+    if (distance >= point.radius) return false;
+
+    let nx;
+    let ny;
+    if (distance > 0.0001) {
+      nx = dx / distance;
+      ny = dy / distance;
+      point.x = nearestX + nx * (point.radius + 0.5);
+      point.y = nearestY + ny * (point.radius + 0.5);
+    } else {
+      const fromCentreX = point.x - deflector.x;
+      const fromCentreY = point.y - deflector.y;
+      const sideGapX = deflectorHalfSize - Math.abs(fromCentreX);
+      const sideGapY = deflectorHalfSize - Math.abs(fromCentreY);
+      if (sideGapX < sideGapY) {
+        nx = fromCentreX >= 0 ? 1 : -1;
+        ny = 0;
+        point.x = deflector.x + nx * (deflectorHalfSize + point.radius + 0.5);
+      } else {
+        nx = 0;
+        ny = fromCentreY >= 0 ? 1 : -1;
+        point.y = deflector.y + ny * (deflectorHalfSize + point.radius + 0.5);
+      }
+    }
+
+    const transfer = 0.55;
+    const relativeVx = point.vx - deflector.vx * transfer;
+    const relativeVy = point.vy - deflector.vy * transfer;
+    const normalVelocity = relativeVx * nx + relativeVy * ny;
+    if (normalVelocity >= 0) return false;
+
+    point.vx = clamp(
+      relativeVx - 2 * normalVelocity * nx + deflector.vx * transfer,
+      -14,
+      14
+    );
+    point.vy = clamp(
+      relativeVy - 2 * normalVelocity * ny + deflector.vy * transfer,
+      -14,
+      14
+    );
+    point.hits += 1;
+    return true;
   }
 
   function deflectBall() {
@@ -408,8 +506,7 @@ export function createGame01({ canvas, status, storage }) {
       point.x += point.vx * frameScale;
       point.y += point.vy * frameScale;
 
-      // Points ricochet from the playfield perimeter. They are deliberately
-      // not tested against the cursor-deflector, so it cannot absorb them.
+      // Points ricochet from the playfield perimeter before paddle contact.
       if (point.x < leftEdge) {
         point.x = leftEdge;
         point.vx = Math.abs(point.vx);
@@ -423,6 +520,15 @@ export function createGame01({ canvas, status, storage }) {
       } else if (point.y > bottomEdge) {
         point.y = bottomEdge;
         point.vy = -Math.abs(point.vy);
+      }
+
+      // The square can deflect each token three times; its third impact removes it.
+      if (deflectPoint(point)) {
+        if (point.hits >= 3) {
+          movingPoints.splice(index, 1);
+          continue;
+        }
+        status.textContent = "Point deflected " + point.hits + " of 3.";
       }
 
       // Hitting the central structure destroys a token without awarding it.
@@ -536,7 +642,7 @@ export function createGame01({ canvas, status, storage }) {
     ctx.font = "17px system-ui, sans-serif";
     ctx.fillText("The eater caught the ball.", w / 2, h / 2 - 30);
     ctx.fillText("Final score: " + totalScore, w / 2, h / 2 - 4);
-    ctx.fillText("Press Restart to play again.", w / 2, h / 2 + 60);
+    ctx.fillText("All three lives are gone.", w / 2, h / 2 + 60);
     ctx.restore();
   }
 
@@ -586,8 +692,7 @@ export function createGame01({ canvas, status, storage }) {
     deflector.lastTime = 0;
     deflector.visible = true;
 
-    status.textContent =
-      "Move the cursor-ball into the play ball's path. Collect the moving points.";
+    status.textContent = "Move the square. Deflect the ball. Collect points.";
     draw();
   }
 
@@ -678,6 +783,8 @@ export function createGame01({ canvas, status, storage }) {
     deflector.vy = 0;
   });
 
+  life.listen(window, "resize", resizeCanvas);
+  if (window.visualViewport) life.listen(window.visualViewport, "resize", resizeCanvas);
   reset();
 
   return {
@@ -691,6 +798,7 @@ export function createGame01({ canvas, status, storage }) {
       life.pause();
     },
     restart: reset,
+    resize: resizeCanvas,
     async destroy() {
       life.destroy();
       input.destroy();
