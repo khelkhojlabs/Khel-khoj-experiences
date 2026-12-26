@@ -24,6 +24,7 @@ body.is-playing{overflow:hidden;overscroll-behavior:none}
   body.is-playing #start,body.is-playing #reset{display:none}
   body.is-playing #pause{padding:8px 16px;min-width:84px}
   body.is-playing #status{display:none}
+  body.is-playing.game-over .controls{position:static;left:auto;top:auto;transform:none;margin:0;padding:0;border:0;background:transparent;backdrop-filter:none}
   body.is-playing.game-over #pause{display:none}
   body.is-playing.game-over #reset{
     display:block;position:fixed;z-index:10;left:50%;top:50%;
