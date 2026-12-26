@@ -3,8 +3,8 @@ import { InputManager } from "../../core/input-manager.js";
 
 /*
  * Game 01: breakable perimeter and random tunnel exits.
- * The existing ball acceleration, drag-to-flick input and eater behaviour
- * are retained. A solid wall hit breaks that segment and opens a second,
+ * The pointer controls a movable deflection board; the ball is never dragged.
+ * A solid wall hit breaks that segment and opens a second,
  * randomly selected exit. Travelling through any opening moves the ball
  * to another opening while preserving its speed and tangential momentum.
  */
@@ -24,7 +24,16 @@ export function createGame01({ canvas, status, storage }) {
   const sideNames = ["top", "right", "bottom", "left"];
 
   let ball = { x: w * 0.2, y: h * 0.72, vx: 2.2, vy: -1.1 };
-  let drag = null;
+  const board = {
+    x: w * 0.5,
+    y: h * 0.82,
+    width: 92,
+    height: 14,
+    vx: 0,
+    vy: 0,
+    lastTime: 0,
+    visible: true
+  };
   let openings = [];
   let tunnelCooldown = 0;
 
@@ -231,6 +240,119 @@ export function createGame01({ canvas, status, storage }) {
     ctx.shadowBlur = 0;
   }
 
+  function moveBoard(point, event) {
+    const nextX = clamp(
+      point.x,
+      wall.left + board.width / 2,
+      wall.right - board.width / 2
+    );
+    const nextY = clamp(
+      point.y,
+      wall.top + board.height / 2,
+      wall.bottom - board.height / 2
+    );
+
+    const now = Number(event?.timeStamp) || 0;
+    const elapsed = board.lastTime && now > board.lastTime
+      ? Math.max(1, now - board.lastTime)
+      : 16;
+    const frameScale = elapsed / 16;
+    board.vx = clamp((nextX - board.x) / frameScale, -16, 16);
+    board.vy = clamp((nextY - board.y) / frameScale, -16, 16);
+    board.x = nextX;
+    board.y = nextY;
+    board.lastTime = now;
+    board.visible = true;
+  }
+
+  function deflectBall() {
+    if (!board.visible) return false;
+
+    const left = board.x - board.width / 2;
+    const right = board.x + board.width / 2;
+    const top = board.y - board.height / 2;
+    const bottom = board.y + board.height / 2;
+    const closestX = clamp(ball.x, left, right);
+    const closestY = clamp(ball.y, top, bottom);
+    const dx = ball.x - closestX;
+    const dy = ball.y - closestY;
+    const distanceSquared = dx * dx + dy * dy;
+
+    if (distanceSquared >= ballRadius * ballRadius) return false;
+
+    let nx = 0;
+    let ny = 0;
+    const distance = Math.sqrt(distanceSquared);
+
+    if (distance > 0.0001) {
+      nx = dx / distance;
+      ny = dy / distance;
+      ball.x = closestX + nx * (ballRadius + 0.25);
+      ball.y = closestY + ny * (ballRadius + 0.25);
+    } else {
+      // The ball moved fully inside the board between frames. Push it out
+      // through the nearest face so it cannot remain trapped in the paddle.
+      const faces = [
+        { distance: ball.x - left, nx: -1, ny: 0, face: "left" },
+        { distance: right - ball.x, nx: 1, ny: 0, face: "right" },
+        { distance: ball.y - top, nx: 0, ny: -1, face: "top" },
+        { distance: bottom - ball.y, nx: 0, ny: 1, face: "bottom" }
+      ].sort((a, b) => a.distance - b.distance);
+      const face = faces[0];
+      nx = face.nx;
+      ny = face.ny;
+      if (face.face === "left") ball.x = left - ballRadius - 0.25;
+      if (face.face === "right") ball.x = right + ballRadius + 0.25;
+      if (face.face === "top") ball.y = top - ballRadius - 0.25;
+      if (face.face === "bottom") ball.y = bottom + ballRadius + 0.25;
+    }
+
+    // Reflect in the board's reference frame and transfer some board motion.
+    const transfer = 0.55;
+    const relativeVx = ball.vx - board.vx * transfer;
+    const relativeVy = ball.vy - board.vy * transfer;
+    const normalVelocity = relativeVx * nx + relativeVy * ny;
+
+    if (normalVelocity < 0) {
+      ball.vx = clamp(
+        relativeVx - 2 * normalVelocity * nx + board.vx * transfer,
+        -14,
+        14
+      );
+      ball.vy = clamp(
+        relativeVy - 2 * normalVelocity * ny + board.vy * transfer,
+        -14,
+        14
+      );
+      status.textContent = "Deflected. Move the board to steer the ball.";
+      board.vx = 0;
+      board.vy = 0;
+      return true;
+    }
+    return false;
+  }
+
+  function drawBoard() {
+    if (!board.visible) return;
+    const x = board.x - board.width / 2;
+    const y = board.y - board.height / 2;
+
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 3;
+    ctx.fillStyle = "#d8bd83";
+    ctx.fillRect(x, y, board.width, board.height);
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.strokeStyle = "#f0dfb6";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x + 1, y + 1, board.width - 2, board.height - 2);
+    ctx.fillStyle = "#6d5940";
+    ctx.fillRect(board.x - 17, board.y - 1, 34, 2);
+    ctx.restore();
+  }
+
   function draw() {
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = "#25231d";
@@ -252,18 +374,7 @@ export function createGame01({ canvas, status, storage }) {
     ctx.arc(ball.x, ball.y, ballRadius, 0, Math.PI * 2);
     ctx.fill();
 
-    if (drag) {
-      ctx.strokeStyle = "#e4c98d";
-      ctx.setLineDash([7, 6]);
-      ctx.beginPath();
-      ctx.moveTo(ball.x, ball.y);
-      ctx.lineTo(
-        ball.x + (ball.x - drag.x) * 1.4,
-        ball.y + (ball.y - drag.y) * 1.4
-      );
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
+    drawBoard();
   }
 
   function reset() {
@@ -271,15 +382,18 @@ export function createGame01({ canvas, status, storage }) {
     walls = makeWalls();
     openings = [];
     tunnelCooldown = 0;
-    drag = null;
+    board.x = w * 0.5;
+    board.y = h * 0.82;
+    board.vx = 0;
+    board.vy = 0;
+    board.lastTime = 0;
+    board.visible = true;
     status.textContent =
-      "Touch the ball, drag to aim, then release to flick. Hit a wall to break a section.";
+      "Move the deflection board with your cursor or finger. Place it in the ball's path.";
     draw();
   }
 
   function update(dt) {
-    if (drag) return;
-
     const frameScale = dt / 16;
     tunnelCooldown = Math.max(0, tunnelCooldown - dt / 1000);
     ball.vy += 0.018 * frameScale;
@@ -319,6 +433,10 @@ export function createGame01({ canvas, status, storage }) {
     ball.x = clamp(ball.x, leftEdge, rightEdge);
     ball.y = clamp(ball.y, topEdge, bottomEdge);
 
+    deflectBall();
+    board.vx *= 0.72;
+    board.vy *= 0.72;
+
     if (
       Math.hypot(ball.x - w / 2, ball.y - h / 2) <
       eaterRadius + ballRadius
@@ -328,20 +446,17 @@ export function createGame01({ canvas, status, storage }) {
     }
   }
 
-  input.on("down", (point) => {
-    if (Math.hypot(point.x - ball.x, point.y - ball.y) < 44) {
-      drag = point;
-      canvas.setPointerCapture?.(point.pointerId);
-    }
+  input.on("down", (point, event) => {
+    canvas.setPointerCapture?.(point.pointerId);
+    moveBoard(point, event);
   });
-  input.on("move", (point) => {
-    if (drag) drag = point;
+  input.on("move", (point, event) => {
+    moveBoard(point, event);
   });
-  input.on("up", (point) => {
-    if (!drag) return;
-    ball.vx = clamp((ball.x - point.x) * 0.075, -11, 11);
-    ball.vy = clamp((ball.y - point.y) * 0.075, -11, 11);
-    drag = null;
+  input.on("up", (point, event) => {
+    moveBoard(point, event);
+    board.vx = 0;
+    board.vy = 0;
   });
 
   return {
