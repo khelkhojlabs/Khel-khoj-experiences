@@ -321,15 +321,17 @@ export function createGame01({ canvas, status, storage }) {
     // InputManager maps the pointer into canvas drawing coordinates.
     // Touch input follows the finger directly; mouse input retains smoothing.
     deflector.directInput = event?.pointerType === "touch";
+    const extentX = deflectorHalfSize * (level >= 3 ? 1.35 : 1);
+    const extentY = deflectorHalfSize * (level >= 3 ? 1.28 : 1);
     deflector.targetX = clamp(
       point.x,
-      wall.left + deflectorHalfSize,
-      wall.right - deflectorHalfSize
+      wall.left + extentX,
+      wall.right - extentX
     );
     deflector.targetY = clamp(
       point.y,
-      wall.top + deflectorHalfSize,
-      wall.bottom - deflectorHalfSize
+      wall.top + extentY,
+      wall.bottom - extentY
     );
     deflector.visible = true;
   }
