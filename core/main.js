@@ -1,7 +1,7 @@
 import { ExperienceManager } from "./experience-manager.js";
 import { LocalStore } from "./storage.js";
 import { registerOfflineSupport } from "./offline.js";
-import { createGame01 } from "../experiences/game-01/experience.js?v=15";
+import { createGame01 } from "../experiences/game-01/experience.js?v=16";
 
 const params=new URLSearchParams(window.location.search);
 const mode=["play","write","draw"].includes(params.get("mode"))?params.get("mode"):"play";
@@ -50,6 +50,7 @@ fullscreen.addEventListener("click",async()=>{
     let hostedFull=false;
     try{hostedFull=window.parent!==window&&window.parent.document.fullscreenElement===window.frameElement;}catch(error){}
     if(hostedFull) await window.parent.document.exitFullscreen();
+    else if(window.parent!==window&&window.frameElement?.requestFullscreen) await window.frameElement.requestFullscreen();
     else if(document.fullscreenElement) await document.exitFullscreen();
     else if(workspace.requestFullscreen) await workspace.requestFullscreen();
   }catch(error){
@@ -57,8 +58,16 @@ fullscreen.addEventListener("click",async()=>{
     updateViewControls();
   }
 });
-document.addEventListener("fullscreenchange",updateViewControls);
-try{if(window.parent!==window)window.parent.document.addEventListener("fullscreenchange",updateViewControls);}catch(error){}
+function syncHostedFullscreen(){
+  let hostedFull=false;
+  try{hostedFull=window.parent!==window&&window.parent.document.fullscreenElement===window.frameElement;}catch(error){}
+  if(window.parent!==window&&workspace.classList.contains("hosted-fullscreen")&&!hostedFull){
+    workspace.classList.remove("expanded");
+  }
+  updateViewControls();
+}
+document.addEventListener("fullscreenchange",syncHostedFullscreen);
+try{if(window.parent!==window)window.parent.document.addEventListener("fullscreenchange",syncHostedFullscreen);}catch(error){}
 
 exit.addEventListener("click",()=>{
   if(mode==="play"&&manager)manager.pause();
