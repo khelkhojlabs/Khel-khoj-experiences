@@ -1,20 +1,76 @@
 import { ExperienceManager } from "./experience-manager.js";
 import { LocalStore } from "./storage.js";
 import { registerOfflineSupport } from "./offline.js";
-import { createGame01 } from "../experiences/game-01/experience.js?v=8";
+import { createGame01 } from "../experiences/game-01/experience.js?v=9";
 const canvas=document.querySelector("#stage"), status=document.querySelector("#status");
+const card=document.querySelector(".experience-card");
 const manager=new ExperienceManager({canvas,status,storage:new LocalStore()});
-const start=document.querySelector("#start"), pause=document.querySelector("#pause"), reset=document.querySelector("#reset");
+const start=document.querySelector("#start"), pause=document.querySelector("#pause");
+const reset=document.querySelector("#reset"), fullscreen=document.querySelector("#fullscreen-toggle");
+const overlay=document.querySelector("#game-over-overlay");
 let loaded=false;
-canvas.addEventListener("experiencegameover",()=>document.body.classList.add("game-over"));
+
+function updateFullscreenLabel(){
+  fullscreen.textContent=document.fullscreenElement?"Exit full screen":"Full screen";
+}
+canvas.addEventListener("experiencegameover",()=>{
+  document.body.classList.add("game-over");
+  overlay.setAttribute("aria-hidden","false");
+  reset.focus();
+});
 start.addEventListener("click",async()=>{
   document.body.classList.add("is-playing");
-  try { if(!loaded){await manager.load(createGame01,{id:"game-01",version:"0.6.0"});loaded=true;}
-    manager.start();start.disabled=true;pause.disabled=false;reset.disabled=false;status.textContent="Move the square deflector into the ball’s path. Only the wall section hit breaks. Every third successful deflection releases a moving point; collect it with the play ball.";
-  } catch(e){document.body.classList.remove("is-playing");status.textContent="Could not start: "+e.message;console.error(e);}
+  // Request native fullscreen directly inside the Start gesture on mobile.
+  // The CSS full-window layout remains as a fallback where the API is unavailable.
+  if(window.matchMedia?.("(max-width: 760px), (pointer: coarse)").matches &&
+     !document.fullscreenElement && card.requestFullscreen){
+    card.requestFullscreen({navigationUI:"hide"}).catch(()=>{
+      status.textContent="Using full-window mode. Tap Full screen if supported.";
+    });
+  }
+  try {
+    if(!loaded){await manager.load(createGame01,{id:"game-01",version:"0.7.0"});loaded=true;}
+    manager.start();
+    start.disabled=true;
+    pause.disabled=false;
+    status.textContent="Move the square. Deflect the ball. Collect points.";
+  } catch(e){
+    document.body.classList.remove("is-playing");
+    status.textContent="Could not start: "+e.message;
+    console.error(e);
+  }
 });
-pause.addEventListener("click",()=>{if(pause.textContent==="Resume"){manager.start();pause.textContent="Pause";status.textContent="Resumed.";}else{manager.pause();pause.textContent="Resume";status.textContent="Paused.";}});
-reset.addEventListener("click",()=>{document.body.classList.remove("game-over");manager.restart();status.textContent="Restarted.";});
+pause.addEventListener("click",()=>{
+  if(pause.textContent==="Resume"){
+    manager.start();pause.textContent="Pause";status.textContent="Resumed.";
+  }else{
+    manager.pause();pause.textContent="Resume";status.textContent="Paused.";
+  }
+});
+fullscreen.addEventListener("click",async()=>{
+  try{
+    if(document.fullscreenElement){
+      await document.exitFullscreen();
+    }else if(card.requestFullscreen){
+      await card.requestFullscreen({navigationUI:"hide"});
+    }else{
+      status.textContent="Native fullscreen is unavailable; the game is using the full window.";
+    }
+  }catch(e){
+    status.textContent="Fullscreen could not be started in this browser.";
+  }
+});
+document.addEventListener("fullscreenchange",()=>{
+  updateFullscreenLabel();
+  manager.active?.resize?.();
+});
+reset.addEventListener("click",()=>{
+  document.body.classList.remove("game-over");
+  overlay.setAttribute("aria-hidden","true");
+  pause.textContent="Pause";
+  manager.restart();
+  status.textContent="Restarted.";
+});
 document.addEventListener("visibilitychange",()=>{if(document.hidden)manager.pause();});
 window.addEventListener("pagehide",()=>manager.unload());
 registerOfflineSupport();
