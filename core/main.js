@@ -342,9 +342,13 @@ if(mode==="draw"){
   function fingerColour(p){
     // A lightweight 2-D colour field: horizontal position selects hue,
     // vertical position gently shifts lightness. No image or shader is generated.
-    const hue=(p.x/canvas.width)*360;
-    const lightness=43+(p.y/canvas.height)*12;
-    return "hsl("+hue.toFixed(1)+" 88% "+lightness.toFixed(1)+"%)";
+    const nx=p.x/canvas.width-0.5;
+    const ny=p.y/canvas.height-0.5;
+    const angle=Math.atan2(nx,-ny)*180/Math.PI;
+    const hue=(angle+360)%360;
+    const radius=Math.min(1,Math.hypot(nx,ny)/Math.SQRT1_2);
+    const saturation=52+radius*38;
+    return "hsl("+hue.toFixed(1)+" "+saturation.toFixed(1)+"% 50%)";
   }
   function configureStroke(p){
     const scale=canvas.width/canvas.getBoundingClientRect().width;
