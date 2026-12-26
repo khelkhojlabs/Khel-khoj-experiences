@@ -1,7 +1,7 @@
 import { ExperienceManager } from "./experience-manager.js";
 import { LocalStore } from "./storage.js";
 import { registerOfflineSupport } from "./offline.js";
-import { createGame01 } from "../experiences/game-01/experience.js?v=14";
+import { createGame01 } from "../experiences/game-01/experience.js?v=15";
 
 const params=new URLSearchParams(window.location.search);
 const mode=["play","write","draw"].includes(params.get("mode"))?params.get("mode"):"play";
@@ -58,6 +58,7 @@ fullscreen.addEventListener("click",async()=>{
   }
 });
 document.addEventListener("fullscreenchange",updateViewControls);
+try{if(window.parent!==window)window.parent.document.addEventListener("fullscreenchange",updateViewControls);}catch(error){}
 
 exit.addEventListener("click",()=>{
   if(mode==="play"&&manager)manager.pause();
