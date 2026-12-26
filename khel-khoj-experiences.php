@@ -36,7 +36,7 @@ function khel_khoj_experiences_shortcode( $atts = array() ) {
     $src    = plugin_dir_url( __FILE__ ) . 'index.html?mode=' . rawurlencode( $mode ) . '&v=13';
 
     return sprintf(
-        '<style>.khel-khoj-experiences-embed{width:100%%;max-width:100%%;overflow:hidden}.khel-khoj-experiences-embed iframe{display:block;width:100%%;height:min(%3$dpx,100dvh);border:0;border-radius:8px}@media(max-width:760px){.khel-khoj-experiences-embed{width:100vw!important;max-width:100vw!important;margin-left:calc(50%% - 50vw)}.khel-khoj-experiences-embed iframe{height:100vh!important;height:100dvh!important;border-radius:0!important}}</style><div class="khel-khoj-experiences-embed"><iframe src="%1$s" title="%2$s" loading="eager" allow="fullscreen; clipboard-write; web-share" allowfullscreen></iframe></div>',
+        '<style>.khel-khoj-experiences-embed{width:100%%;max-width:100%%;overflow:hidden}.khel-khoj-experiences-embed iframe{display:block;width:100%%;height:min(%3$dpx,100dvh);border:0;border-radius:8px}@media(max-width:760px){.khel-khoj-experiences-embed{width:100vw!important;max-width:100vw!important;margin-left:calc(50%% - 50vw)}.khel-khoj-experiences-embed iframe{height:100vh!important;height:100dvh!important;border-radius:0!important}body.admin-bar .khel-khoj-experiences-embed iframe{height:calc(100vh - 46px)!important;height:calc(100dvh - 46px)!important}}</style><div class="khel-khoj-experiences-embed"><iframe src="%1$s" title="%2$s" loading="eager" allow="fullscreen; clipboard-write; web-share" allowfullscreen></iframe></div>',
         esc_url( $src ),
         esc_attr( $atts['title'] ),
         $height
