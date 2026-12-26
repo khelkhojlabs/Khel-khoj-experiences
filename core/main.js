@@ -19,6 +19,7 @@ document.querySelectorAll(".mode-panel").forEach(panel=>{panel.hidden=panel.id!=
 exit.textContent="Exit "+(mode==="play"?"game":mode);
 back.href="https://khelkhojlabs.in/make/";
 back.setAttribute("aria-label","Back to Make");
+back.addEventListener("click",event=>{event.preventDefault();window.top.location.assign("https://khelkhojlabs.in/make/");});
 
 const expandIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg>';
 const contractIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v6H3M15 3v6h6M3 15h6v6M21 15h-6v6"/></svg>';
