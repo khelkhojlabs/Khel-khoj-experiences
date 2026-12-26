@@ -24,9 +24,13 @@ start.addEventListener("click",async()=>{
   // The CSS full-window layout remains as a fallback where the API is unavailable.
   if(window.matchMedia?.("(max-width: 760px), (pointer: coarse)").matches &&
      !document.fullscreenElement && card.requestFullscreen){
-    card.requestFullscreen().catch(()=>{
+    try{
+      card.requestFullscreen().catch(()=>{
+        status.textContent="Using full-window mode. Tap Full screen if supported.";
+      });
+    }catch(e){
       status.textContent="Using full-window mode. Tap Full screen if supported.";
-    });
+    }
   }
   try {
     if(!loaded){await manager.load(createGame01,{id:"game-01",version:"0.7.0"});loaded=true;}
