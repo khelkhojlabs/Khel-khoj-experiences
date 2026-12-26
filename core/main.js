@@ -17,7 +17,8 @@ document.body.dataset.mode=mode;
 title.textContent=labels[mode];
 document.title=labels[mode]+" — Khel खोज";
 document.querySelectorAll(".mode-panel").forEach(panel=>{panel.hidden=panel.id!=="mode-"+mode;});
-exit.textContent=mode==="play"?"Exit game":"Exit "+mode.charAt(0).toUpperCase()+mode.slice(1);
+exit.textContent="Exit "+mode.charAt(0).toUpperCase()+mode.slice(1);
+exit.hidden=mode==="play";
 back.href="https://khelkhojlabs.in/make/";
 back.setAttribute("aria-label","Back to Make");
 back.addEventListener("click",event=>{event.preventDefault();window.top.location.replace("https://khelkhojlabs.in/make/");});
@@ -81,57 +82,165 @@ let manager=null;
 if(mode==="play"){
   const canvas=document.querySelector("#stage");
   const status=document.querySelector("#status");
+  const overlay=document.querySelector("#game-overlay");
+  const overlayKicker=document.querySelector("#game-overlay-kicker");
+  const overlayTitle=document.querySelector("#game-overlay-title");
+  const overlayCopy=document.querySelector("#game-overlay-copy");
+  const startGame=document.querySelector("#start-game");
+  const controls=document.querySelector("#game-controls");
+  const pauseToggle=document.querySelector("#pause-toggle");
+  const resetGame=document.querySelector("#reset-game");
+  const exitGame=document.querySelector("#exit-game");
+
   manager=new ExperienceManager({canvas,status,storage:new LocalStore()});
-  const start=document.querySelector("#start");
-  const pause=document.querySelector("#pause");
-  const reset=document.querySelector("#reset");
-  let loaded=false,running=false,paused=false;
+  let running=false;
+  let paused=false;
+  let overlayAction="play";
+  let engineReady=false;
+
   const playIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg>';
   const pauseIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>';
-  function setPauseButton(value){
-    paused=value;
-    pause.innerHTML=value?playIcon:pauseIcon;
-    pause.setAttribute("aria-label",value?"Resume":"Pause");
-    pause.title=value?"Resume":"Pause";
+
+  function setPauseButton(isPaused){
+    paused=isPaused;
+    pauseToggle.innerHTML=isPaused?playIcon:pauseIcon;
+    pauseToggle.setAttribute("aria-label",isPaused?"Resume":"Pause");
+    pauseToggle.title=isPaused?"Resume":"Pause";
   }
+
+  function showOverlay({kicker,title,copy,button,action="play"}){
+    overlayAction=action;
+    overlayKicker.textContent=kicker;
+    overlayTitle.textContent=title;
+    overlayCopy.textContent=copy;
+    startGame.innerHTML=playIcon+'<span>'+button+'</span>';
+    startGame.setAttribute("aria-label",button);
+    overlay.hidden=false;
+    overlay.classList.remove("fade-away");
+    controls.hidden=true;
+    requestAnimationFrame(()=>manager.active?.resize?.());
+  }
+
+  function hideOverlay(){
+    overlay.classList.add("fade-away");
+    window.setTimeout(()=>{
+      overlay.hidden=true;
+      overlay.classList.remove("fade-away");
+    },360);
+  }
+
+  const introOverlay={
+    kicker:"A small game of timing",
+    title:"Ball n Wall",
+    copy:"Move the square to deflect the ball. Keep it away from the centre. Break every wall segment to advance. Deflect point balls into the centre to score.",
+    button:"Play",
+    action:"play"
+  };
+
+  const loading=manager.load(createGame01,{id:"game-01",version:"1.0.0"}).then(()=>{
+    engineReady=true;
+    showOverlay(introOverlay);
+  }).catch(error=>{
+    overlayKicker.textContent="The game could not load";
+    overlayTitle.textContent="Try again";
+    overlayCopy.textContent="The game did not initialise. Refresh this page to try again.";
+    startGame.disabled=true;
+    console.error(error);
+  });
+
+  canvas.addEventListener("experiencelevelcomplete",event=>{
+    manager.pause();
+    running=false;
+    const completed=event.detail?.level||1;
+    showOverlay({
+      kicker:"Level complete",
+      title:"Level "+completed+" cleared",
+      copy:completed===1
+        ?"The first perimeter is open. The next level adds two segments to the north and south walls."
+        :"The added wall segments are broken. The next level changes the deflector into a triangle.",
+      button:"Next level",
+      action:"next"
+    });
+  });
+
+  canvas.addEventListener("experiencecampaigncomplete",()=>{
+    manager.pause();
+    running=false;
+    showOverlay({
+      kicker:"Three levels complete",
+      title:"Ball n Wall cleared",
+      copy:"You broke every wall across all three variations. Start a fresh run to play again.",
+      button:"Play again",
+      action:"restart"
+    });
+  });
+
   canvas.addEventListener("experiencerestart",()=>{
-    status.textContent="A new round. Keep the ball away from the wall eater.";
+    manager.pause();
+    running=false;
+    showOverlay({
+      kicker:"A fresh round",
+      title:"Ball n Wall",
+      copy:"The centre caught the ball. Your next run begins with three lives.",
+      button:"Play",
+      action:"play"
+    });
   });
-  async function beginGame({requestFull=false,hideStart=false}={}){
-    if(requestFull&&!document.fullscreenElement&&workspace.requestFullscreen){
-      try{await workspace.requestFullscreen();}catch(error){}
+
+  startGame.addEventListener("click",async()=>{
+    await loading;
+    if(!engineReady)return;
+    if(overlayAction==="next"){
+      const next=manager.active?.nextLevel?.();
+      if(!next)return;
+    }else if(overlayAction==="restart"){
+      manager.active?.restart?.();
+      manager.active?.launch?.();
+    }else{
+      manager.active?.launch?.();
     }
-    start.disabled=true;
-    if(hideStart)start.hidden=true;
-    if(!loaded){
-      try{await manager.load(createGame01,{id:"game-01",version:"0.9.0"});loaded=true;}
-      catch(error){start.disabled=false;start.hidden=false;status.textContent="Could not start: "+error.message;console.error(error);return;}
-    }
-    manager.active?.resize?.();
-    manager.start();running=true;pause.disabled=false;reset.disabled=false;
+    hideOverlay();
+    controls.hidden=false;
+    pauseToggle.disabled=false;
+    resetGame.disabled=false;
     setPauseButton(false);
-    status.textContent="Keep the ball moving. Watch for openings.";
-  }
-  start.addEventListener("click",()=>beginGame({requestFull:true}));
-  if(autostart){
-    workspace.classList.add("hosted-fullscreen","expanded");
-    beginGame({hideStart:true});
-  }
-  pause.addEventListener("click",()=>{
+    manager.start();
+    running=true;
+  });
+
+  pauseToggle.addEventListener("click",()=>{
     if(!running)return;
-    if(paused){manager.start();setPauseButton(false);status.textContent="Resumed.";}
-    else{manager.pause();setPauseButton(true);status.textContent="Paused.";}
+    if(paused){
+      manager.start();
+      setPauseButton(false);
+    }else{
+      manager.pause();
+      setPauseButton(true);
+    }
   });
-  reset.addEventListener("click",()=>{
-    if(!loaded)return;
-    manager.restart();manager.start();running=true;
-    pause.disabled=false;reset.disabled=false;start.disabled=true;
-    setPauseButton(false);status.textContent="Restarted.";
+
+  resetGame.addEventListener("click",()=>{
+    manager.pause();
+    manager.active?.restart?.();
+    running=false;
+    setPauseButton(false);
+    showOverlay(introOverlay);
   });
+
+  exitGame.addEventListener("click",()=>{
+    manager.pause();
+    window.top.location.replace("https://khelkhojlabs.in/make/");
+  });
+
   document.addEventListener("fullscreenchange",()=>manager.active?.resize?.());
   window.addEventListener("resize",()=>manager.active?.resize?.());
   if(window.visualViewport)window.visualViewport.addEventListener("resize",()=>manager.active?.resize?.());
-  document.addEventListener("visibilitychange",()=>{if(document.hidden&&running){manager.pause();setPauseButton(true);}});
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden&&running&&!paused){
+      manager.pause();
+      setPauseButton(true);
+    }
+  });
   window.addEventListener("pagehide",()=>manager.unload());
 }
 
@@ -172,6 +281,7 @@ if(mode==="draw"){
   const restingPencil=document.querySelector("#pencil-resting");
   const pencil=document.querySelector("#pencil-tool");
   const eraser=document.querySelector("#eraser-tool");
+  const finger=document.querySelector("#finger-tool");
   const colour=document.querySelector("#draw-colour");
   const thickness=document.querySelector("#draw-thickness");
   const thicknessValue=document.querySelector("#thickness-value");
@@ -181,14 +291,18 @@ if(mode==="draw"){
     activeTool=tool;
     pencil.classList.toggle("selected",tool==="pencil");
     eraser.classList.toggle("selected",tool==="eraser");
+    finger.classList.toggle("selected",tool==="finger");
     pencil.setAttribute("aria-pressed",String(tool==="pencil"));
     eraser.setAttribute("aria-pressed",String(tool==="eraser"));
+    finger.setAttribute("aria-pressed",String(tool==="finger"));
     canvas.classList.toggle("eraser-cursor",tool==="eraser");
     canvas.classList.toggle("pencil-cursor",tool==="pencil");
+    workspace.classList.toggle("finger-mode",tool==="finger");
   }
   pencil.addEventListener("click",()=>setTool("pencil"));
   setTool("pencil");
   eraser.addEventListener("click",()=>setTool("eraser"));
+  finger.addEventListener("click",()=>setTool(activeTool==="finger"?"pencil":"finger"));
   thickness.addEventListener("input",()=>{thicknessValue.value=thickness.value;});
   function saveDrawing(){
     try{localStorage.setItem(key,canvas.toDataURL("image/png"));status.textContent="Saved only on this device.";}
@@ -225,19 +339,32 @@ if(mode==="draw"){
     const rect=canvas.getBoundingClientRect();
     return {x:(event.clientX-rect.left)*canvas.width/rect.width,y:(event.clientY-rect.top)*canvas.height/rect.height};
   }
+  function fingerColour(p){
+    // A lightweight 2-D colour field: horizontal position selects hue,
+    // vertical position gently shifts lightness. No image or shader is generated.
+    const hue=(p.x/canvas.width)*360;
+    const lightness=43+(p.y/canvas.height)*12;
+    return "hsl("+hue.toFixed(1)+" 88% "+lightness.toFixed(1)+"%)";
+  }
+  function configureStroke(p){
+    const scale=canvas.width/canvas.getBoundingClientRect().width;
+    ctx.globalCompositeOperation=activeTool==="eraser"?"destination-out":"source-over";
+    ctx.strokeStyle=activeTool==="finger"?fingerColour(p):colour.value;
+    ctx.lineWidth=Number(thickness.value)*scale*(activeTool==="eraser"?3:activeTool==="finger"?3.2:1);
+    if(activeTool==="finger")ctx.lineWidth=Math.max(ctx.lineWidth,16*scale);
+    ctx.lineCap="round";ctx.lineJoin="round";
+    ctx.globalAlpha=activeTool==="eraser"?1:activeTool==="finger"?.88:.82;
+  }
   canvas.addEventListener("pointerdown",event=>{
     event.preventDefault();prompt?.classList.add("gone");restingPencil?.classList.add("gone");drawing=true;canvas.setPointerCapture(event.pointerId);
     last=point(event);
-    ctx.beginPath();ctx.moveTo(last.x,last.y);
-    ctx.globalCompositeOperation=activeTool==="eraser"?"destination-out":"source-over";
-    ctx.strokeStyle=colour.value;
-    ctx.lineWidth=Number(thickness.value)*(canvas.width/canvas.getBoundingClientRect().width)*(activeTool==="eraser"?3:1);
-    ctx.lineCap="round";ctx.lineJoin="round";ctx.globalAlpha=activeTool==="eraser"?1:.82;
-    ctx.lineTo(last.x+.01,last.y+.01);ctx.stroke();
+    configureStroke(last);
+    ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(last.x+.01,last.y+.01);ctx.stroke();
   });
   canvas.addEventListener("pointermove",event=>{
     if(!drawing)return;event.preventDefault();
     const next=point(event);
+    if(activeTool==="finger")configureStroke({x:(last.x+next.x)/2,y:(last.y+next.y)/2});
     ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(next.x,next.y);ctx.stroke();
     last=next;
   });
