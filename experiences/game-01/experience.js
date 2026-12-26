@@ -23,7 +23,7 @@ export function createGame01({ canvas, status, storage }) {
     const bounds = canvas.getBoundingClientRect();
     const logicalHeight = 900;
     canvas.height = logicalHeight;
-    canvas.width = Math.max(320, Math.round(logicalHeight * bounds.width / Math.max(1, bounds.height)));
+    canvas.width = Math.max(320, Math.round(logicalHeight * (bounds.width - 4) / Math.max(1, bounds.height - 4)));
   }
   let w = canvas.width;
   let h = canvas.height;
@@ -74,7 +74,7 @@ export function createGame01({ canvas, status, storage }) {
     if (!mobileViewport) return;
     const bounds = canvas.getBoundingClientRect();
     const nextHeight = 900;
-    const nextWidth = Math.max(320, Math.round(nextHeight * bounds.width / Math.max(1, bounds.height)));
+    const nextWidth = Math.max(320, Math.round(nextHeight * (bounds.width - 4) / Math.max(1, bounds.height - 4)));
     if (nextWidth === w && nextHeight === h) return;
 
     const scaleX = nextWidth / w;
