@@ -169,15 +169,24 @@ export function createGame01({ canvas, status, storage }) {
       const count = segmentCount(side);
       for (let i = 0; i < count; i += 1) {
         if (isOpen(side, i)) continue;
-        const start = pointOnWall(side, i);
+        const startFraction = i / count;
         const endFraction = (i + 1) / count;
+        let start;
         let end;
         if (side === "top" || side === "bottom") {
+          start = {
+            x: wall.left + startFraction * (wall.right - wall.left),
+            y: side === "top" ? wall.top : wall.bottom
+          };
           end = {
             x: wall.left + endFraction * (wall.right - wall.left),
             y: start.y
           };
         } else {
+          start = {
+            x: side === "left" ? wall.left : wall.right,
+            y: wall.top + startFraction * (wall.bottom - wall.top)
+          };
           end = {
             x: start.x,
             y: wall.top + endFraction * (wall.bottom - wall.top)
