@@ -148,7 +148,7 @@ if(mode==="write"){
 
 if(mode==="draw"){
   const canvas=document.querySelector("#draw-canvas");
-  const ctx=canvas.getContext("2d",{alpha:false});
+  const ctx=canvas.getContext("2d");
   const status=document.querySelector("#draw-status");
   const prompt=document.querySelector("#draw-prompt");
   const pencil=document.querySelector("#pencil-tool");
@@ -185,7 +185,7 @@ if(mode==="draw"){
     previous.width=canvas.width;previous.height=canvas.height;
     previous.getContext("2d").drawImage(canvas,0,0);
     canvas.width=width;canvas.height=height;
-    ctx.fillStyle="#e9e0cf";ctx.fillRect(0,0,width,height);
+    ctx.clearRect(0,0,width,height);
     if(previous.width&&previous.height)ctx.drawImage(previous,0,0,width,height);
   }
   function loadDrawing(){
@@ -231,15 +231,26 @@ if(mode==="draw"){
   canvas.addEventListener("pointercancel",finish);
   document.querySelector("#clear-drawing").addEventListener("click",()=>{
     ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;
-    ctx.fillStyle="#e9e0cf";ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
     saveDrawing();prompt?.classList.remove("gone");status.textContent="Sheet cleared.";
   });
+  function makePaperExport(){
+    const output=document.createElement("canvas");
+    output.width=canvas.width;output.height=canvas.height;
+    const outputContext=output.getContext("2d");
+    outputContext.fillStyle="#e9e0cf";
+    outputContext.fillRect(0,0,output.width,output.height);
+    outputContext.drawImage(canvas,0,0);
+    return output;
+  }
   document.querySelector("#download-drawing").addEventListener("click",()=>{
-    const link=document.createElement("a");link.download="khel-khoj-drawing.png";link.href=canvas.toDataURL("image/png");link.click();
+    const output=makePaperExport();
+    const link=document.createElement("a");link.download="khel-khoj-drawing.png";link.href=output.toDataURL("image/png");link.click();
   });
   document.querySelector("#share-drawing").addEventListener("click",async()=>{
     try{
-      const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+      const output=makePaperExport();
+      const blob=await new Promise(resolve=>output.toBlob(resolve,"image/png"));
       if(!blob){status.textContent="Could not prepare the drawing for sharing.";return;}
       const file=new File([blob],"khel-khoj-drawing.png",{type:"image/png"});
       if(navigator.canShare?.({files:[file]})&&navigator.share)await navigator.share({files:[file],title:"A drawing from Khel खोज"});
