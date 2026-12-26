@@ -1,7 +1,7 @@
 import { ExperienceManager } from "./experience-manager.js";
 import { LocalStore } from "./storage.js";
 import { registerOfflineSupport } from "./offline.js";
-import { createGame01 } from "../experiences/game-01/experience.js?v=11";
+import { createGame01 } from "../experiences/game-01/experience.js?v=12";
 
 const canvas=document.querySelector("#stage");
 const status=document.querySelector("#status");
@@ -52,17 +52,18 @@ reset.addEventListener("click",()=>{
   if(!loaded)return;
   document.body.classList.remove("game-over");
   manager.restart();
-  if(pause.getAttribute("aria-label")==="Resume")setPauseButton(false);
+  manager.start();
+  running=true;
+  pause.disabled=false;
+  setPauseButton(false);
   status.textContent="Restarted.";
 });
 exit.addEventListener("click",async()=>{
   if(running)manager.pause();
   running=false;
   document.body.classList.remove("is-playing","game-over");
-  start.disabled=false;pause.disabled=true;reset.disabled=true;setPauseButton(false);
-  status.textContent="Game paused. Press Start to continue.";
-  if(document.fullscreenElement){try{await document.exitFullscreen();}catch(e){status.textContent="Use your browser controls to leave fullscreen.";}}
-  refreshLayout();
+  if(document.fullscreenElement){try{await document.exitFullscreen();}catch(e){/* Navigation still exits the game. */}}
+  window.top.location.assign("https://khelkhojlabs.in/make/");
 });
 document.addEventListener("fullscreenchange",refreshLayout);
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&running){manager.pause();setPauseButton(true);}});
