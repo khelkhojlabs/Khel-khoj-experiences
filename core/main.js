@@ -1,7 +1,7 @@
 import { ExperienceManager } from "./experience-manager.js";
 import { LocalStore } from "./storage.js";
 import { registerOfflineSupport } from "./offline.js";
-import { createGame01 } from "../experiences/game-01/experience.js?v=16";
+import { createGame01 } from "../experiences/game-01/experience.js?v=17";
 
 const params=new URLSearchParams(window.location.search);
 const mode=["play","write","draw"].includes(params.get("mode"))?params.get("mode"):"play";
@@ -20,7 +20,7 @@ document.querySelectorAll(".mode-panel").forEach(panel=>{panel.hidden=panel.id!=
 exit.textContent=mode==="play"?"Exit game":"Exit "+mode.charAt(0).toUpperCase()+mode.slice(1);
 back.href="https://khelkhojlabs.in/make/";
 back.setAttribute("aria-label","Back to Make");
-back.addEventListener("click",event=>{event.preventDefault();window.top.location.assign("https://khelkhojlabs.in/make/");});
+back.addEventListener("click",event=>{event.preventDefault();window.top.location.replace("https://khelkhojlabs.in/make/");});
 
 const expandIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg>';
 const contractIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v6H3M15 3v6h6M3 15h6v6M21 15h-6v6"/></svg>';
@@ -71,7 +71,7 @@ try{if(window.parent!==window)window.parent.document.addEventListener("fullscree
 
 exit.addEventListener("click",()=>{
   if(mode==="play"&&manager)manager.pause();
-  window.top.location.assign("https://khelkhojlabs.in/make/");
+  window.top.location.replace("https://khelkhojlabs.in/make/");
 });
 
 // The Make page and each interaction page use ordinary navigation. We do not
