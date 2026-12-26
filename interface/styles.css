@@ -124,10 +124,11 @@ button,a,input,textarea{font:inherit}
 .finger-tool.selected{border-color:#e3a45c;background:rgba(223,92,72,.12)}
 .workspace.finger-mode #draw-canvas{
   background-image:
-    conic-gradient(from 185deg at 50% 50%,
-      rgba(230,74,72,.14),rgba(235,157,54,.15),rgba(207,203,65,.13),
-      rgba(91,176,103,.14),rgba(65,160,186,.14),rgba(103,105,196,.14),
-      rgba(175,100,174,.14),rgba(230,74,72,.14)),
+    conic-gradient(from 0deg at 50% 50%,
+      rgba(223,92,72,.18) 0deg,rgba(230,169,69,.18) 60deg,
+      rgba(183,193,75,.18) 110deg,rgba(91,176,103,.18) 150deg,
+      rgba(65,160,186,.18) 205deg,rgba(103,105,196,.18) 255deg,
+      rgba(175,100,174,.18) 310deg,rgba(223,92,72,.18) 360deg),
     repeating-linear-gradient(0deg,rgba(96,78,54,.025) 0,rgba(96,78,54,.025) 1px,transparent 1px,transparent 4px),
     radial-gradient(ellipse at 25% 18%,rgba(255,255,255,.24),transparent 55%);
 }
