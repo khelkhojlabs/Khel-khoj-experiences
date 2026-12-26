@@ -49,6 +49,7 @@ export function createGame01({ canvas, status, storage }) {
   let openings = [];
   let movingPoints = [];
   let totalScore = 0;
+  let lives = 3;
   let consecutiveDeflections = 0;
   let tunnelCooldown = 0;
   let gameOver = false;
@@ -530,9 +531,11 @@ export function createGame01({ canvas, status, storage }) {
     ctx.arc(w / 2, h / 2, eaterRadius, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#ead7c2";
-    ctx.font = "bold 12px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("EATER", w / 2, h / 2 + 4);
+    ctx.font = "bold 34px system-ui, sans-serif";
+    ctx.fillText(String(lives), w / 2, h / 2 + 10);
+    ctx.font = "600 10px system-ui, sans-serif";
+    ctx.fillText("LIVES", w / 2, h / 2 + 27);
 
     drawScore();
     drawMovingPoints();
@@ -548,6 +551,7 @@ export function createGame01({ canvas, status, storage }) {
     openings = [];
     movingPoints = [];
     totalScore = 0;
+    lives = 3;
     consecutiveDeflections = 0;
     tunnelCooldown = 0;
     gameOver = false;
@@ -616,8 +620,26 @@ export function createGame01({ canvas, status, storage }) {
       Math.hypot(ball.x - w / 2, ball.y - h / 2) <
       eaterRadius + ballRadius
     ) {
-      gameOver = true;
-      status.textContent = "Game over. The eater caught the ball.";
+      lives = Math.max(0, lives - 1);
+      if (lives === 0) {
+        gameOver = true;
+        status.textContent = "Game over. All three lives are lost.";
+      } else {
+        // A life loss resets the moving ball and deflection streak, while
+        // preserving score, collected/opened progress, and active tokens.
+        ball = { x: w * 0.2, y: h * 0.72, vx: 2.2, vy: -1.1 };
+        consecutiveDeflections = 0;
+        tunnelCooldown = 0;
+        deflector.x = w * 0.5;
+        deflector.y = h * 0.82;
+        deflector.vx = 0;
+        deflector.vy = 0;
+        deflector.previousX = deflector.x;
+        deflector.previousY = deflector.y;
+        deflector.lastTime = 0;
+        status.textContent =
+          "Life lost. " + lives + " " + (lives === 1 ? "life" : "lives") + " remaining.";
+      }
     }
   }
 
