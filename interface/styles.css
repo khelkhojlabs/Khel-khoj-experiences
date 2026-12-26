@@ -88,3 +88,7 @@ button,a,input,textarea{font:inherit}
 /* Make's Play choice hosts the player iframe in actual browser fullscreen. */
 .workspace.hosted-fullscreen{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;min-height:0;margin:0;border:0;border-radius:0;box-shadow:none}
 .workspace.hosted-fullscreen:not(.expanded){position:relative;inset:auto;width:92vw;height:90vh;height:90dvh;max-width:1180px;max-height:900px;margin:auto;border:1px solid var(--line);border-radius:8px}
+
+/* A Make -> Play launch fullscreen-fills its iframe; the edge handle can contract it. */
+.workspace.hosted-fullscreen{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;min-height:0;margin:0;border:0;border-radius:0;box-shadow:none}
+.workspace.hosted-fullscreen:not(.expanded){position:relative;inset:auto;width:92vw;height:90vh;height:90dvh;max-width:1180px;max-height:900px;margin:auto;border:1px solid var(--line);border-radius:8px}
