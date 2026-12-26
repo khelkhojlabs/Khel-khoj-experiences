@@ -17,12 +17,24 @@ export function createGame01({ canvas, status, storage }) {
 
   const life = new Lifecycle();
   const input = new InputManager(canvas);
+  // On touch-sized screens the playfield adopts the viewport's aspect ratio.
+  const mobileViewport = window.matchMedia?.("(max-width: 760px), (pointer: coarse)").matches;
+  if (mobileViewport) {
+    const bounds = canvas.getBoundingClientRect();
+    if (bounds.width > 0 && bounds.height > 0) {
+      const logicalHeight = 900;
+      canvas.height = logicalHeight;
+      canvas.width = Math.max(320, Math.round(logicalHeight * bounds.width / bounds.height));
+    }
+  }
   const w = canvas.width;
   const h = canvas.height;
 
   const wall = { left: 36, right: w - 36, top: 36, bottom: h - 36 };
   const ballRadius = 12;
+  // Keep the former circular deflector's diameter for this square shape.
   const deflectorRadius = ballRadius * 1.3;
+  const deflectorHalfSize = deflectorRadius;
   const eaterRadius = 48;
   const wallSegments = 12;
   const sideNames = ["top", "right", "bottom", "left"];
@@ -251,15 +263,21 @@ export function createGame01({ canvas, status, storage }) {
   }
 
   function moveDeflector(point, event) {
+    // Offset touch control above the finger so the square remains visible.
+    const rect = canvas.getBoundingClientRect();
+    const touchOffsetY = event?.pointerType === "touch" && rect.height > 0
+      ? 52 * canvas.height / rect.height
+      : 0;
+    const targetY = point.y - touchOffsetY;
     deflector.x = clamp(
       point.x,
-      wall.left + deflectorRadius,
-      wall.right - deflectorRadius
+      wall.left + deflectorHalfSize,
+      wall.right - deflectorHalfSize
     );
     deflector.y = clamp(
-      point.y,
-      wall.top + deflectorRadius,
-      wall.bottom - deflectorRadius
+      targetY,
+      wall.top + deflectorHalfSize,
+      wall.bottom - deflectorHalfSize
     );
 
     const now = Number(event?.timeStamp) || 0;
@@ -314,26 +332,42 @@ export function createGame01({ canvas, status, storage }) {
   function deflectBall() {
     if (!deflector.visible) return false;
 
-    const dx = ball.x - deflector.x;
-    const dy = ball.y - deflector.y;
+    // Circle-versus-square contact: find the nearest point on the square.
+    const left = deflector.x - deflectorHalfSize;
+    const right = deflector.x + deflectorHalfSize;
+    const top = deflector.y - deflectorHalfSize;
+    const bottom = deflector.y + deflectorHalfSize;
+    const nearestX = clamp(ball.x, left, right);
+    const nearestY = clamp(ball.y, top, bottom);
+    const dx = ball.x - nearestX;
+    const dy = ball.y - nearestY;
     const distance = Math.hypot(dx, dy);
-    const minimumDistance = ballRadius + deflectorRadius;
 
-    if (distance >= minimumDistance) return false;
+    if (distance >= ballRadius) return false;
 
     let nx;
     let ny;
     if (distance > 0.0001) {
       nx = dx / distance;
       ny = dy / distance;
+      ball.x = nearestX + nx * (ballRadius + 0.25);
+      ball.y = nearestY + ny * (ballRadius + 0.25);
     } else {
-      const speed = Math.hypot(ball.vx, ball.vy) || 1;
-      nx = -ball.vx / speed;
-      ny = -ball.vy / speed;
+      // If the ball centre is inside the square, eject it through the nearest side.
+      const fromCentreX = ball.x - deflector.x;
+      const fromCentreY = ball.y - deflector.y;
+      const sideGapX = deflectorHalfSize - Math.abs(fromCentreX);
+      const sideGapY = deflectorHalfSize - Math.abs(fromCentreY);
+      if (sideGapX < sideGapY) {
+        nx = fromCentreX >= 0 ? 1 : -1;
+        ny = 0;
+        ball.x = deflector.x + nx * (deflectorHalfSize + ballRadius + 0.25);
+      } else {
+        nx = 0;
+        ny = fromCentreY >= 0 ? 1 : -1;
+        ball.y = deflector.y + ny * (deflectorHalfSize + ballRadius + 0.25);
+      }
     }
-
-    ball.x = deflector.x + nx * (minimumDistance + 0.25);
-    ball.y = deflector.y + ny * (minimumDistance + 0.25);
 
     const transfer = 0.55;
     const relativeVx = ball.vx - deflector.vx * transfer;
@@ -459,35 +493,22 @@ export function createGame01({ canvas, status, storage }) {
   function drawDeflector() {
     if (!deflector.visible) return;
 
-    const gradient = ctx.createRadialGradient(
-      deflector.x - 5,
-      deflector.y - 6,
-      1,
-      deflector.x,
-      deflector.y,
-      deflectorRadius
-    );
-    gradient.addColorStop(0, "#fff0c4");
-    gradient.addColorStop(0.65, "#dfbd79");
-    gradient.addColorStop(1, "#9f7c49");
-
     ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
-    ctx.shadowBlur = 8;
-    ctx.fillStyle = gradient;
-    ctx.beginPath();
-    ctx.arc(
-      deflector.x,
-      deflector.y,
-      deflectorRadius,
-      0,
-      Math.PI * 2
+    ctx.fillStyle = "#d8bd83";
+    ctx.fillRect(
+      deflector.x - deflectorHalfSize,
+      deflector.y - deflectorHalfSize,
+      deflectorHalfSize * 2,
+      deflectorHalfSize * 2
     );
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = "#f0dfb6";
+    ctx.strokeStyle = "#f5e7c6";
     ctx.lineWidth = 1.5;
-    ctx.stroke();
+    ctx.strokeRect(
+      deflector.x - deflectorHalfSize,
+      deflector.y - deflectorHalfSize,
+      deflectorHalfSize * 2,
+      deflectorHalfSize * 2
+    );
     ctx.restore();
   }
 
@@ -511,11 +532,11 @@ export function createGame01({ canvas, status, storage }) {
     ctx.fillStyle = "#f1e9d9";
     ctx.textAlign = "center";
     ctx.font = "bold 34px system-ui, sans-serif";
-    ctx.fillText("GAME OVER", w / 2, h / 2 - 10);
+    ctx.fillText("GAME OVER", w / 2, h / 2 - 64);
     ctx.font = "17px system-ui, sans-serif";
-    ctx.fillText("The eater caught the ball.", w / 2, h / 2 + 22);
-    ctx.fillText("Final score: " + totalScore, w / 2, h / 2 + 48);
-    ctx.fillText("Press Restart to play again.", w / 2, h / 2 + 74);
+    ctx.fillText("The eater caught the ball.", w / 2, h / 2 - 30);
+    ctx.fillText("Final score: " + totalScore, w / 2, h / 2 - 4);
+    ctx.fillText("Press Restart to play again.", w / 2, h / 2 + 24);
     ctx.restore();
   }
 
@@ -624,6 +645,7 @@ export function createGame01({ canvas, status, storage }) {
       if (lives === 0) {
         gameOver = true;
         status.textContent = "Game over. All three lives are lost.";
+        canvas.dispatchEvent?.(new Event("experiencegameover"));
       } else {
         // A life loss resets the moving ball and deflection streak, while
         // preserving score, collected/opened progress, and active tokens.
