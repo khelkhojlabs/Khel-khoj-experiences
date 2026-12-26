@@ -151,6 +151,7 @@ if(mode==="draw"){
   const ctx=canvas.getContext("2d");
   const status=document.querySelector("#draw-status");
   const prompt=document.querySelector("#draw-prompt");
+  const restingPencil=document.querySelector("#pencil-resting");
   const pencil=document.querySelector("#pencil-tool");
   const eraser=document.querySelector("#eraser-tool");
   const colour=document.querySelector("#draw-colour");
@@ -193,6 +194,7 @@ if(mode==="draw"){
       const saved=localStorage.getItem(key);
       if(!saved)return;
       prompt?.classList.add("gone");
+      restingPencil?.classList.add("gone");
       const image=new Image();
       image.onload=()=>{ctx.drawImage(image,0,0,canvas.width,canvas.height);};
       image.src=saved;
@@ -206,7 +208,7 @@ if(mode==="draw"){
     return {x:(event.clientX-rect.left)*canvas.width/rect.width,y:(event.clientY-rect.top)*canvas.height/rect.height};
   }
   canvas.addEventListener("pointerdown",event=>{
-    event.preventDefault();prompt?.classList.add("gone");drawing=true;canvas.setPointerCapture(event.pointerId);
+    event.preventDefault();prompt?.classList.add("gone");restingPencil?.classList.add("gone");drawing=true;canvas.setPointerCapture(event.pointerId);
     last=point(event);
     ctx.beginPath();ctx.moveTo(last.x,last.y);
     ctx.globalCompositeOperation=activeTool==="eraser"?"destination-out":"source-over";
@@ -232,7 +234,7 @@ if(mode==="draw"){
   document.querySelector("#clear-drawing").addEventListener("click",()=>{
     ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;
     ctx.clearRect(0,0,canvas.width,canvas.height);
-    saveDrawing();prompt?.classList.remove("gone");status.textContent="Sheet cleared.";
+    saveDrawing();prompt?.classList.remove("gone");restingPencil?.classList.remove("gone");status.textContent="Sheet cleared.";
   });
   function makePaperExport(){
     const output=document.createElement("canvas");
