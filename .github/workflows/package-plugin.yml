@@ -1,0 +1,49 @@
+name: Package Khel Khoj Experiences plugin
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/package-plugin.yml"
+      - "khel-khoj-experiences.php"
+      - "index.html"
+      - "manifest.webmanifest"
+      - "service-worker.js"
+      - "core/**"
+      - "interface/**"
+      - "experiences/**"
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build installable plugin ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf dist /tmp/kkl-plugin
+          mkdir -p /tmp/kkl-plugin/khel-khoj-experiences dist
+          cp khel-khoj-experiences.php index.html manifest.webmanifest service-worker.js /tmp/kkl-plugin/khel-khoj-experiences/
+          cp -R core interface experiences /tmp/kkl-plugin/khel-khoj-experiences/
+          cd /tmp/kkl-plugin
+          zip -qr "$GITHUB_WORKSPACE/dist/khel-khoj-experiences.zip" khel-khoj-experiences
+
+      - name: Publish package to repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/khel-khoj-experiences.zip
+          if git diff --cached --quiet; then
+            echo "Package is already current."
+            exit 0
+          fi
+          git commit -m "Build installable WordPress plugin package"
+          git push
