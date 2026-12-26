@@ -20,24 +20,35 @@
         <button id="fullscreen-toggle" class="icon-button" type="button" aria-label="Enter fullscreen" title="Fullscreen">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg>
         </button>
-        <button id="exit-workspace" class="exit-button" type="button">Exit game</button>
+        <button id="exit-workspace" class="exit-button" type="button">Exit</button>
       </div>
     </header>
 
     <section id="mode-play" class="mode-panel" aria-label="Ball n Wall">
-      <div class="mode-toolbar game-toolbar">
-        <button id="start" class="icon-button primary-icon" type="button" aria-label="Start" title="Start">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg>
-        </button>
-        <button id="pause" class="icon-button" type="button" aria-label="Pause" title="Pause" disabled>
+      <div class="mode-toolbar game-toolbar" id="game-controls" hidden>
+        <button id="pause-toggle" class="icon-button" type="button" aria-label="Pause" title="Pause" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
         </button>
-        <button id="reset" class="icon-button" type="button" aria-label="Restart" title="Restart" disabled>
+        <button id="reset-game" class="icon-button" type="button" aria-label="Restart level" title="Restart level" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4.5 16a8 8 0 0 0 13.2 2.1L20 15M4 12a8 8 0 0 1 13.5-5.7L20 8"/></svg>
         </button>
-        <p id="status" class="status" role="status" aria-live="polite">Ready.</p>
+        <button id="exit-game" class="exit-button" type="button">Exit game</button>
+        <p id="status" class="visually-hidden" role="status" aria-live="off"></p>
       </div>
-      <div class="playfield-wrap"><canvas id="stage" width="900" height="600" aria-label="Move the square to deflect the ball. Keep it away from the central structure."></canvas></div>
+      <div class="playfield-wrap">
+        <canvas id="stage" width="900" height="600" aria-label="Move the square to deflect the ball. Break the walls, protect your lives and send point balls into the centre."></canvas>
+        <div id="game-overlay" class="game-overlay">
+          <div class="game-overlay-card">
+            <span id="game-overlay-kicker" class="game-overlay-kicker">A small game of timing</span>
+            <h2 id="game-overlay-title">Ball n Wall</h2>
+            <p id="game-overlay-copy">Move the square to deflect the ball. Keep it away from the centre. Break every wall segment to advance. Send point balls into the centre to score.</p>
+            <button id="start-game" class="central-play-button" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg>
+              <span>Play</span>
+            </button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section id="mode-write" class="mode-panel" aria-label="Write" hidden>
@@ -64,6 +75,13 @@
           </button>
           <button id="eraser-tool" class="icon-button" type="button" aria-label="Eraser" title="Eraser">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.8 14.2 9.9-10a2 2 0 0 1 2.9 0l3.6 3.6a2 2 0 0 1 0 2.9L11 20H7.8zM10 8l7 7M13 20h8"/></svg>
+          </button>
+          <button id="finger-tool" class="icon-button finger-tool" type="button" aria-label="Holi finger" title="Holi finger drawing" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8.4 12.1V5.5a1.5 1.5 0 0 1 3 0v5.2-6.1a1.5 1.5 0 0 1 3 0v6.1-4.1a1.5 1.5 0 0 1 3 0v6.1-2.1a1.5 1.5 0 0 1 3 0v5.2c0 3.2-2.6 5.8-5.8 5.8h-2.4c-2 0-3.7-1-4.8-2.7L4.1 14.8a1.7 1.7 0 0 1 2.6-2.1l1.7 1.4"/>
+              <path d="M3.5 4.8l1.1-.7M18.6 2.6l.6 1.1M21 10.5l-1.1.4M3.1 10.4l-1.2-.1" stroke="#e7a34e"/>
+              <circle cx="5.8" cy="7.2" r="1.2" fill="#df5c48" stroke="none"/><circle cx="17.7" cy="2.8" r="1.2" fill="#6dab69" stroke="none"/><circle cx="21" cy="7" r="1.2" fill="#8a79bf" stroke="none"/>
+            </svg>
           </button>
           <label class="colour-control" title="Choose colour" aria-label="Choose colour">
             <input id="draw-colour" type="color" value="#514b42">
