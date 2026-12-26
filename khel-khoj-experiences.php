@@ -1,0 +1,39 @@
+<?php
+/**
+ * Plugin Name: Khel खोज Experiences
+ * Description: Embeds the standalone Khel खोज offline-first experience player using a shortcode.
+ * Version: 0.1.0
+ * Author: Khel खोज
+ * License: GPL-2.0-or-later
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+/**
+ * Shortcode: [khel_khoj_experiences]
+ * Optional: [khel_khoj_experiences height="720"]
+ */
+function khel_khoj_experiences_shortcode( $atts = array() ) {
+    $atts = shortcode_atts(
+        array(
+            'height' => '720',
+            'title'  => 'Khel खोज interactive experiences',
+        ),
+        $atts,
+        'khel_khoj_experiences'
+    );
+
+    $height = absint( $atts['height'] );
+    $height = min( 1600, max( 420, $height ) );
+    $src    = plugin_dir_url( __FILE__ ) . 'index.html';
+
+    return sprintf(
+        '<div class="khel-khoj-experiences-embed" style="width:100%%;max-width:100%%;overflow:hidden"><iframe src="%1$s" title="%2$s" loading="lazy" style="display:block;width:100%%;height:%3$dpx;border:0;border-radius:8px" allow="fullscreen"></iframe></div>',
+        esc_url( $src ),
+        esc_attr( $atts['title'] ),
+        $height
+    );
+}
+add_shortcode( 'khel_khoj_experiences', 'khel_khoj_experiences_shortcode' );
