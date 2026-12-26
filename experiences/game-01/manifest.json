@@ -1,0 +1,9 @@
+{
+  "id":"game-01",
+  "name":"Keep the ball alive",
+  "version":"0.1.0",
+  "renderer":"canvas",
+  "offline":true,
+  "storage":"local",
+  "status":"integration-stub"
+}
