@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Shortcode: [khel_khoj_experiences]
- * Optional: [khel_khoj_experiences height="720"]
+ * Optional: [khel_khoj_experiences height="780"]
  */
 function khel_khoj_experiences_shortcode( $atts = array() ) {
     $atts = shortcode_atts(
@@ -30,7 +30,7 @@ function khel_khoj_experiences_shortcode( $atts = array() ) {
     $src    = plugin_dir_url( __FILE__ ) . 'index.html?v=12';
 
     return sprintf(
-        '<style>@media (max-width:760px){.khel-khoj-experiences-embed{width:100vw!important;max-width:100vw!important;margin-left:calc(50%% - 50vw)}.khel-khoj-experiences-embed iframe{height:100vh!important;height:100dvh!important;border-radius:0!important}}</style><div class="khel-khoj-experiences-embed" style="width:100%%;max-width:100%%;overflow:hidden"><iframe src="%1$s" title="%2$s" loading="lazy" style="display:block;width:100%%;height:%3$dpx;border:0;border-radius:8px" allow="fullscreen" allowfullscreen></iframe></div>',
+        '<style>.khel-khoj-experiences-embed{width:100%%;max-width:100%%;overflow:hidden}.khel-khoj-experiences-embed iframe{display:block;width:100%%;height:%3$dpx;height:min(%3$dpx,calc(100dvh - 24px));border:0;border-radius:8px}@media(max-width:760px){.khel-khoj-experiences-embed{width:100vw!important;max-width:100vw!important;margin-left:calc(50%% - 50vw)}.khel-khoj-experiences-embed iframe{height:100vh!important;height:100dvh!important;border-radius:0!important}}</style><div class="khel-khoj-experiences-embed"><iframe src="%1$s" title="%2$s" loading="eager" allow="fullscreen" allowfullscreen></iframe></div>',
         esc_url( $src ),
         esc_attr( $atts['title'] ),
         $height
