@@ -24,7 +24,7 @@ start.addEventListener("click",async()=>{
   // The CSS full-window layout remains as a fallback where the API is unavailable.
   if(window.matchMedia?.("(max-width: 760px), (pointer: coarse)").matches &&
      !document.fullscreenElement && card.requestFullscreen){
-    card.requestFullscreen({navigationUI:"hide"}).catch(()=>{
+    card.requestFullscreen().catch(()=>{
       status.textContent="Using full-window mode. Tap Full screen if supported.";
     });
   }
@@ -53,7 +53,7 @@ fullscreen.addEventListener("click",async()=>{
     if(document.fullscreenElement){
       await document.exitFullscreen();
     }else if(card.requestFullscreen){
-      await card.requestFullscreen({navigationUI:"hide"});
+      await card.requestFullscreen();
     }else{
       status.textContent="Native fullscreen is unavailable; the game is using the full window.";
     }
