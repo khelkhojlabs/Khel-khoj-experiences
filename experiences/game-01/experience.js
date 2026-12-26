@@ -307,7 +307,9 @@ export function createGame01({ canvas, status, storage }) {
     const offsetX = isTouch
       ? (point.x < w / 2 ? 64 : -64) * canvas.width / rect.width
       : 0;
-    const offsetY = isTouch ? 68 * canvas.height / rect.height : 0;
+    const offsetY = isTouch
+      ? (point.y < h / 2 ? -68 : 68) * canvas.height / rect.height
+      : 0;
     const targetX = point.x + offsetX;
     const targetY = point.y - offsetY;
     deflector.x = clamp(
