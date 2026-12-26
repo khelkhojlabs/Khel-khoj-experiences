@@ -38,6 +38,18 @@
       frame.remove();frame=null;
     });
 
+    // Android/browser Back may leave fullscreen before dispatching popstate.
+    // A deliberate fullscreen-icon press marks its own exit and keeps the game open.
+    document.addEventListener("fullscreenchange",()=>{
+      if(!frame||document.fullscreenElement===frame)return;
+      if(frame.dataset.kklRequestedFullscreenExit==="1"){
+        delete frame.dataset.kklRequestedFullscreenExit;
+        return;
+      }
+      frame.remove();frame=null;
+      if(history.state&&history.state.kklPlayOverlay)history.back();
+    });
+
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});
   else init();
