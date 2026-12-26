@@ -74,10 +74,10 @@ export function createGame01({ canvas, status, storage }) {
   const random = (min, max) => min + Math.random() * (max - min);
 
   function resizeCanvas() {
-    if (!mobileViewport) return;
     const bounds = canvas.getBoundingClientRect();
-    const nextHeight = 900;
-    const nextWidth = Math.max(320, Math.round(nextHeight * (bounds.width - 4) / Math.max(1, bounds.height - 4)));
+    if (!bounds.width || !bounds.height) return;
+    const nextHeight = mobileViewport ? 900 : 600;
+    const nextWidth = Math.max(320, Math.round(nextHeight * bounds.width / Math.max(1, bounds.height)));
     if (nextWidth === w && nextHeight === h) return;
 
     const scaleX = nextWidth / w;
@@ -862,6 +862,7 @@ export function createGame01({ canvas, status, storage }) {
 
   life.listen(window, "resize", resizeCanvas);
   if (window.visualViewport) life.listen(window.visualViewport, "resize", resizeCanvas);
+  resizeCanvas();
   reset();
 
   return {
