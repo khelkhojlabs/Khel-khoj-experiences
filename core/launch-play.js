@@ -38,12 +38,6 @@
       frame.remove();frame=null;
     });
 
-    document.addEventListener("fullscreenchange",()=>{
-      if(frame&&document.fullscreenElement!==frame){
-        frame.remove();frame=null;
-        if(history.state&&history.state.kklPlayOverlay)history.back();
-      }
-    });
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});
   else init();
