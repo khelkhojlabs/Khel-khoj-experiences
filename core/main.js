@@ -1,14 +1,14 @@
 import { ExperienceManager } from "./experience-manager.js";
 import { LocalStore } from "./storage.js";
 import { registerOfflineSupport } from "./offline.js";
-import { createGame01 } from "../experiences/game-01/experience.js?v=3";
+import { createGame01 } from "../experiences/game-01/experience.js?v=4";
 const canvas=document.querySelector("#stage"), status=document.querySelector("#status");
 const manager=new ExperienceManager({canvas,status,storage:new LocalStore()});
 const start=document.querySelector("#start"), pause=document.querySelector("#pause"), reset=document.querySelector("#reset");
 let loaded=false;
 start.addEventListener("click",async()=>{
   try { if(!loaded){await manager.load(createGame01,{id:"game-01",version:"0.1.0"});loaded=true;}
-    manager.start();start.disabled=true;pause.disabled=false;reset.disabled=false;status.textContent="Experience running.";
+    manager.start();start.disabled=true;pause.disabled=false;reset.disabled=false;status.textContent="Move the deflection board with your cursor or finger. Place it in the ball’s path.";
   } catch(e){status.textContent="Could not start: "+e.message;console.error(e);}
 });
 pause.addEventListener("click",()=>{manager.pause();start.disabled=false;start.textContent="Resume";pause.disabled=true;status.textContent="Paused.";});
