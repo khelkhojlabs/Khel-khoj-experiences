@@ -20,11 +20,10 @@ export function createGame01({ canvas, status, storage }) {
   // On touch-sized screens the playfield adopts the viewport's aspect ratio.
   const mobileViewport = window.matchMedia?.("(max-width: 760px), (pointer: coarse)").matches;
   if (mobileViewport) {
+    const bounds = canvas.getBoundingClientRect();
     const logicalHeight = 900;
-    const viewportWidth = window.innerWidth || 390;
-    const viewportHeight = window.innerHeight || 844;
     canvas.height = logicalHeight;
-    canvas.width = Math.max(320, Math.round(logicalHeight * viewportWidth / viewportHeight));
+    canvas.width = Math.max(320, Math.round(logicalHeight * bounds.width / Math.max(1, bounds.height)));
   }
   let w = canvas.width;
   let h = canvas.height;
@@ -48,6 +47,8 @@ export function createGame01({ canvas, status, storage }) {
   const deflector = {
     x: w * 0.5,
     y: h * 0.82,
+    targetX: w * 0.5,
+    targetY: h * 0.82,
     vx: 0,
     vy: 0,
     previousX: w * 0.5,
@@ -64,16 +65,16 @@ export function createGame01({ canvas, status, storage }) {
   let consecutiveDeflections = 0;
   let tunnelCooldown = 0;
   let gameOver = false;
+  let gameOverTimer = 0;
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const random = (min, max) => min + Math.random() * (max - min);
 
   function resizeCanvas() {
     if (!mobileViewport) return;
+    const bounds = canvas.getBoundingClientRect();
     const nextHeight = 900;
-    const viewportWidth = window.innerWidth || 390;
-    const viewportHeight = window.innerHeight || 844;
-    const nextWidth = Math.max(320, Math.round(nextHeight * viewportWidth / viewportHeight));
+    const nextWidth = Math.max(320, Math.round(nextHeight * bounds.width / Math.max(1, bounds.height)));
     if (nextWidth === w && nextHeight === h) return;
 
     const scaleX = nextWidth / w;
@@ -84,6 +85,8 @@ export function createGame01({ canvas, status, storage }) {
     ball.vy *= scaleY;
     deflector.x *= scaleX;
     deflector.y *= scaleY;
+    deflector.targetX *= scaleX;
+    deflector.targetY *= scaleY;
     deflector.previousX *= scaleX;
     deflector.previousY *= scaleY;
     deflector.vx *= scaleX;
@@ -310,39 +313,16 @@ export function createGame01({ canvas, status, storage }) {
     const offsetY = isTouch
       ? (point.y < h / 2 ? -68 : 68) * canvas.height / rect.height
       : 0;
-    const targetX = point.x + offsetX;
-    const targetY = point.y - offsetY;
-    deflector.x = clamp(
-      targetX,
+    deflector.targetX = clamp(
+      point.x + offsetX,
       wall.left + deflectorHalfSize,
       wall.right - deflectorHalfSize
     );
-    deflector.y = clamp(
-      targetY,
+    deflector.targetY = clamp(
+      point.y - offsetY,
       wall.top + deflectorHalfSize,
       wall.bottom - deflectorHalfSize
     );
-
-    const now = Number(event?.timeStamp) || 0;
-    const elapsed =
-      deflector.lastTime && now > deflector.lastTime
-        ? Math.max(1, now - deflector.lastTime)
-        : 16;
-    const frameScale = elapsed / 16;
-
-    deflector.vx = clamp(
-      (deflector.x - deflector.previousX) / frameScale,
-      -16,
-      16
-    );
-    deflector.vy = clamp(
-      (deflector.y - deflector.previousY) / frameScale,
-      -16,
-      16
-    );
-    deflector.previousX = deflector.x;
-    deflector.previousY = deflector.y;
-    deflector.lastTime = now;
     deflector.visible = true;
   }
 
@@ -635,14 +615,12 @@ export function createGame01({ canvas, status, storage }) {
 
   function drawGameOver() {
     ctx.save();
-    ctx.fillStyle = "rgba(20, 18, 15, 0.72)";
-    ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = "#f1e9d9";
     ctx.textAlign = "center";
-    ctx.font = "bold 34px system-ui, sans-serif";
-    ctx.fillText("GAME OVER", w / 2, h / 2 - 78);
-    ctx.font = "17px system-ui, sans-serif";
-    ctx.fillText("Final score: " + totalScore, w / 2, h / 2 - 44);
+    ctx.font = "bold 30px system-ui, sans-serif";
+    ctx.fillText("GAME OVER", w / 2, h / 2 - 112);
+    ctx.font = "16px system-ui, sans-serif";
+    ctx.fillText("Final score: " + totalScore, w / 2, h / 2 - 82);
     ctx.restore();
   }
 
@@ -660,9 +638,9 @@ export function createGame01({ canvas, status, storage }) {
     ctx.fillStyle = "#ead7c2";
     ctx.textAlign = "center";
     ctx.font = "bold 34px system-ui, sans-serif";
-    ctx.fillText(String(lives), w / 2, h / 2 + 10);
+    ctx.fillText(gameOver ? String(Math.ceil(gameOverTimer)) : String(lives), w / 2, h / 2 + 10);
     ctx.font = "600 10px system-ui, sans-serif";
-    ctx.fillText("LIVES", w / 2, h / 2 + 27);
+    ctx.fillText(gameOver ? "RESTART IN" : "LIVES", w / 2, h / 2 + 27);
 
     drawScore();
     drawMovingPoints();
@@ -682,9 +660,12 @@ export function createGame01({ canvas, status, storage }) {
     consecutiveDeflections = 0;
     tunnelCooldown = 0;
     gameOver = false;
+    gameOverTimer = 0;
 
     deflector.x = w * 0.5;
     deflector.y = h * 0.82;
+    deflector.targetX = deflector.x;
+    deflector.targetY = deflector.y;
     deflector.vx = 0;
     deflector.vy = 0;
     deflector.previousX = deflector.x;
@@ -697,7 +678,14 @@ export function createGame01({ canvas, status, storage }) {
   }
 
   function update(dt) {
-    if (gameOver) return;
+    if (gameOver) {
+      gameOverTimer = Math.max(0, gameOverTimer - dt / 1000);
+      if (gameOverTimer <= 0) {
+        reset();
+        canvas.dispatchEvent?.(new Event("experiencerestart"));
+      }
+      return;
+    }
 
     const frameScale = dt / 16;
     tunnelCooldown = Math.max(0, tunnelCooldown - dt / 1000);
@@ -736,6 +724,14 @@ export function createGame01({ canvas, status, storage }) {
     ball.x = clamp(ball.x, leftEdge, rightEdge);
     ball.y = clamp(ball.y, topEdge, bottomEdge);
 
+    // Ease toward the pointer target rather than snapping to touch samples.
+    const previousX = deflector.x;
+    const previousY = deflector.y;
+    deflector.x += (deflector.targetX - deflector.x) * 0.72;
+    deflector.y += (deflector.targetY - deflector.y) * 0.72;
+    deflector.vx = clamp(deflector.x - previousX, -16, 16);
+    deflector.vy = clamp(deflector.y - previousY, -16, 16);
+
     deflectBall();
     deflector.vx *= 0.72;
     deflector.vy *= 0.72;
@@ -749,7 +745,8 @@ export function createGame01({ canvas, status, storage }) {
       lives = Math.max(0, lives - 1);
       if (lives === 0) {
         gameOver = true;
-        status.textContent = "Game over. All three lives are lost.";
+        gameOverTimer = 3;
+        status.textContent = "Game over. Restarting in 3 seconds.";
         canvas.dispatchEvent?.(new Event("experiencegameover"));
       } else {
         // A life loss resets the moving ball and deflection streak, while
@@ -759,6 +756,8 @@ export function createGame01({ canvas, status, storage }) {
         tunnelCooldown = 0;
         deflector.x = w * 0.5;
         deflector.y = h * 0.82;
+        deflector.targetX = deflector.x;
+        deflector.targetY = deflector.y;
         deflector.vx = 0;
         deflector.vy = 0;
         deflector.previousX = deflector.x;
