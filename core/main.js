@@ -30,6 +30,7 @@ start.addEventListener("click",async()=>{
   }
   try {
     if(!loaded){await manager.load(createGame01,{id:"game-01",version:"0.7.0"});loaded=true;}
+    manager.active?.resize?.();
     manager.start();
     start.disabled=true;
     pause.disabled=false;
