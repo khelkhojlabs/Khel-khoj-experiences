@@ -34,7 +34,10 @@ export function createGame01({ canvas, status, storage }) {
   const deflectorRadius = ballRadius * 1.3;
   const deflectorHalfSize = deflectorRadius;
   const eaterRadius = 48;
-  const wallSegments = 12;
+  const baseWallSegments = 12;
+  let level = 1;
+  let gameStarted = false;
+  let levelComplete = false;
   const sideNames = ["top", "right", "bottom", "left"];
   const oppositeSide = {
     top: "bottom",
@@ -109,17 +112,25 @@ export function createGame01({ canvas, status, storage }) {
     draw();
   }
 
+  function getWallSegments(side, atLevel = level) {
+    // Level 2 adds two segments to the north and south edges only.
+    return atLevel >= 2 && (side === "top" || side === "bottom")
+      ? baseWallSegments + 2
+      : baseWallSegments;
+  }
+
   function makeWalls() {
     return {
-      top: Array(wallSegments).fill(true),
-      right: Array(wallSegments).fill(true),
-      bottom: Array(wallSegments).fill(true),
-      left: Array(wallSegments).fill(true)
+      top: Array(getWallSegments("top")).fill(true),
+      right: Array(getWallSegments("right")).fill(true),
+      bottom: Array(getWallSegments("bottom")).fill(true),
+      left: Array(getWallSegments("left")).fill(true)
     };
   }
 
   function getWallIndex(side, fraction) {
-    return clamp(Math.floor(fraction * wallSegments), 0, wallSegments - 1);
+    const segments = getWallSegments(side);
+    return clamp(Math.floor(fraction * segments), 0, segments - 1);
   }
 
   function isGap(side, index) {
@@ -137,7 +148,7 @@ export function createGame01({ canvas, status, storage }) {
   }
 
   function pointOnWall(side, index) {
-    const fraction = (index + 0.5) / wallSegments;
+    const fraction = (index + 0.5) / getWallSegments(side);
     if (side === "top") {
       return { x: wall.left + fraction * (wall.right - wall.left), y: wall.top };
     }
@@ -150,6 +161,20 @@ export function createGame01({ canvas, status, storage }) {
     return { x: wall.right, y: wall.top + fraction * (wall.bottom - wall.top) };
   }
 
+  function areAllWallsBroken() {
+    return sideNames.every((side) => walls[side].every((segment) => !segment));
+  }
+
+  function completeLevelIfReady() {
+    if (levelComplete || lives < 1 || !areAllWallsBroken()) return;
+    levelComplete = true;
+    gameStarted = false;
+    const eventName = level >= 3
+      ? "experiencecampaigncomplete"
+      : "experiencelevelcomplete";
+    canvas.dispatchEvent?.(new CustomEvent(eventName, { detail: { level } }));
+  }
+
   function wallBasis(side) {
     if (side === "top") return { nx: 0, ny: -1, tx: 1, ty: 0 };
     if (side === "right") return { nx: 1, ny: 0, tx: 0, ty: 1 };
@@ -160,17 +185,14 @@ export function createGame01({ canvas, status, storage }) {
   function breakWall(side, index) {
     if (isGap(side, index)) return null;
 
-    // Only the segment hit by the ball is removed: 1/12 (about 8.3%) of
-    // this wall's length. The remaining eleven segments stay intact.
     walls[side][index] = false;
     const opening = {
       side,
       index,
-      fraction: (index + 0.5) / wallSegments
+      fraction: (index + 0.5) / getWallSegments(side)
     };
     openings.push(opening);
-    status.textContent =
-      "A section of the " + side + " wall broke. The ball was deflected.";
+    completeLevelIfReady();
     return opening;
   }
 
@@ -268,11 +290,12 @@ export function createGame01({ canvas, status, storage }) {
     ctx.lineCap = "butt";
 
     for (const side of sideNames) {
-      for (let index = 0; index < wallSegments; index += 1) {
+      const segments = getWallSegments(side);
+      for (let index = 0; index < segments; index += 1) {
         if (isGap(side, index)) continue;
 
-        const startFraction = index / wallSegments;
-        const endFraction = (index + 1) / wallSegments;
+        const startFraction = index / segments;
+        const endFraction = (index + 1) / segments;
         const inset = 3;
         let x1;
         let y1;
@@ -346,123 +369,142 @@ export function createGame01({ canvas, status, storage }) {
       "A " + value + "-point token appeared. Keep the deflections going.";
   }
 
-  function deflectPoint(point) {
-    const left = deflector.x - deflectorHalfSize;
-    const right = deflector.x + deflectorHalfSize;
-    const top = deflector.y - deflectorHalfSize;
-    const bottom = deflector.y + deflectorHalfSize;
-    const nearestX = clamp(point.x, left, right);
-    const nearestY = clamp(point.y, top, bottom);
-    const dx = point.x - nearestX;
-    const dy = point.y - nearestY;
-    const distance = Math.hypot(dx, dy);
+  function deflectorVertices() {
+    const size = deflectorHalfSize;
+    if (level >= 3) {
+      // Level 3 changes only the deflector: square to triangle.
+      return [
+        { x: deflector.x, y: deflector.y - size * 1.28 },
+        { x: deflector.x + size * 1.35, y: deflector.y + size },
+        { x: deflector.x - size * 1.35, y: deflector.y + size }
+      ];
+    }
+    return [
+      { x: deflector.x - size, y: deflector.y - size },
+      { x: deflector.x + size, y: deflector.y - size },
+      { x: deflector.x + size, y: deflector.y + size },
+      { x: deflector.x - size, y: deflector.y + size }
+    ];
+  }
 
-    if (distance >= point.radius) return false;
+  function pointInPolygon(x, y, vertices) {
+    let inside = false;
+    for (let i = 0, j = vertices.length - 1; i < vertices.length; j = i++) {
+      const a = vertices[i];
+      const b = vertices[j];
+      const crosses = (a.y > y) !== (b.y > y) &&
+        x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y + 1e-9) + a.x;
+      if (crosses) inside = !inside;
+    }
+    return inside;
+  }
 
-    let nx;
-    let ny;
-    if (distance > 0.0001) {
-      nx = dx / distance;
-      ny = dy / distance;
-      point.x = nearestX + nx * (point.radius + 0.5);
-      point.y = nearestY + ny * (point.radius + 0.5);
-    } else {
-      const fromCentreX = point.x - deflector.x;
-      const fromCentreY = point.y - deflector.y;
-      const sideGapX = deflectorHalfSize - Math.abs(fromCentreX);
-      const sideGapY = deflectorHalfSize - Math.abs(fromCentreY);
-      if (sideGapX < sideGapY) {
-        nx = fromCentreX >= 0 ? 1 : -1;
-        ny = 0;
-        point.x = deflector.x + nx * (deflectorHalfSize + point.radius + 0.5);
-      } else {
-        nx = 0;
-        ny = fromCentreY >= 0 ? 1 : -1;
-        point.y = deflector.y + ny * (deflectorHalfSize + point.radius + 0.5);
+  function circlePolygonContact(circle, radius) {
+    const vertices = deflectorVertices();
+    let nearest = null;
+    let minDistanceSquared = Infinity;
+    let nearestOutward = { x: 0, y: -1 };
+
+    // Positive signed area in canvas coordinates uses the right-hand edge normal as outward.
+    let area = 0;
+    for (let i = 0; i < vertices.length; i += 1) {
+      const a = vertices[i];
+      const b = vertices[(i + 1) % vertices.length];
+      area += a.x * b.y - b.x * a.y;
+    }
+    const orientation = area >= 0 ? 1 : -1;
+
+    for (let i = 0; i < vertices.length; i += 1) {
+      const a = vertices[i];
+      const b = vertices[(i + 1) % vertices.length];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const lengthSquared = dx * dx + dy * dy || 1;
+      const t = clamp(
+        ((circle.x - a.x) * dx + (circle.y - a.y) * dy) / lengthSquared,
+        0,
+        1
+      );
+      const qx = a.x + t * dx;
+      const qy = a.y + t * dy;
+      const ex = circle.x - qx;
+      const ey = circle.y - qy;
+      const distanceSquared = ex * ex + ey * ey;
+      if (distanceSquared < minDistanceSquared) {
+        minDistanceSquared = distanceSquared;
+        nearest = { x: qx, y: qy };
+        const length = Math.sqrt(lengthSquared);
+        nearestOutward = orientation > 0
+          ? { x: dy / length, y: -dx / length }
+          : { x: -dy / length, y: dx / length };
       }
     }
 
-    const transfer = 0.55;
-    const relativeVx = point.vx - deflector.vx * transfer;
-    const relativeVy = point.vy - deflector.vy * transfer;
-    const normalVelocity = relativeVx * nx + relativeVy * ny;
+    const inside = pointInPolygon(circle.x, circle.y, vertices);
+    if (!inside && minDistanceSquared >= radius * radius) return null;
+
+    let nx;
+    let ny;
+    if (inside) {
+      nx = nearestOutward.x;
+      ny = nearestOutward.y;
+      circle.x = nearest.x + nx * (radius + 0.5);
+      circle.y = nearest.y + ny * (radius + 0.5);
+    } else {
+      const distance = Math.sqrt(minDistanceSquared);
+      nx = distance > 0.0001 ? (circle.x - nearest.x) / distance : nearestOutward.x;
+      ny = distance > 0.0001 ? (circle.y - nearest.y) / distance : nearestOutward.y;
+      circle.x = nearest.x + nx * (radius + 0.5);
+      circle.y = nearest.y + ny * (radius + 0.5);
+    }
+    return { nx, ny };
+  }
+
+  function deflectPoint(point) {
+    const contact = circlePolygonContact(point, point.radius);
+    if (!contact) return false;
+
+    const relativeVx = point.vx - deflector.vx * 0.55;
+    const relativeVy = point.vy - deflector.vy * 0.55;
+    const normalVelocity = relativeVx * contact.nx + relativeVy * contact.ny;
     if (normalVelocity >= 0) return false;
 
-    point.vx = clamp(
-      relativeVx - 2 * normalVelocity * nx + deflector.vx * transfer,
-      -14,
-      14
-    );
-    point.vy = clamp(
-      relativeVy - 2 * normalVelocity * ny + deflector.vy * transfer,
-      -14,
-      14
-    );
-    point.hits += 1;
+    point.touches += 1;
+    point.aimedAtCore = true;
+
+    // A player touch changes its destination: steer it into the centre to score.
+    const dx = w / 2 - point.x;
+    const dy = h / 2 - point.y;
+    const distance = Math.hypot(dx, dy) || 1;
+    const speed = clamp(Math.hypot(relativeVx, relativeVy) + 1.2, 3.2, 7.5);
+    point.vx = (dx / distance) * speed;
+    point.vy = (dy / distance) * speed;
     return true;
   }
 
   function deflectBall() {
     if (!deflector.visible) return false;
-
-    // Circle-versus-square contact: find the nearest point on the square.
-    const left = deflector.x - deflectorHalfSize;
-    const right = deflector.x + deflectorHalfSize;
-    const top = deflector.y - deflectorHalfSize;
-    const bottom = deflector.y + deflectorHalfSize;
-    const nearestX = clamp(ball.x, left, right);
-    const nearestY = clamp(ball.y, top, bottom);
-    const dx = ball.x - nearestX;
-    const dy = ball.y - nearestY;
-    const distance = Math.hypot(dx, dy);
-
-    if (distance >= ballRadius) return false;
-
-    let nx;
-    let ny;
-    if (distance > 0.0001) {
-      nx = dx / distance;
-      ny = dy / distance;
-      ball.x = nearestX + nx * (ballRadius + 0.25);
-      ball.y = nearestY + ny * (ballRadius + 0.25);
-    } else {
-      // If the ball centre is inside the square, eject it through the nearest side.
-      const fromCentreX = ball.x - deflector.x;
-      const fromCentreY = ball.y - deflector.y;
-      const sideGapX = deflectorHalfSize - Math.abs(fromCentreX);
-      const sideGapY = deflectorHalfSize - Math.abs(fromCentreY);
-      if (sideGapX < sideGapY) {
-        nx = fromCentreX >= 0 ? 1 : -1;
-        ny = 0;
-        ball.x = deflector.x + nx * (deflectorHalfSize + ballRadius + 0.25);
-      } else {
-        nx = 0;
-        ny = fromCentreY >= 0 ? 1 : -1;
-        ball.y = deflector.y + ny * (deflectorHalfSize + ballRadius + 0.25);
-      }
-    }
+    const contact = circlePolygonContact(ball, ballRadius);
+    if (!contact) return false;
 
     const transfer = 0.55;
     const relativeVx = ball.vx - deflector.vx * transfer;
     const relativeVy = ball.vy - deflector.vy * transfer;
-    const normalVelocity = relativeVx * nx + relativeVy * ny;
-
+    const normalVelocity = relativeVx * contact.nx + relativeVy * contact.ny;
     if (normalVelocity >= 0) return false;
 
     ball.vx = clamp(
-      relativeVx - 2 * normalVelocity * nx + deflector.vx * transfer,
+      relativeVx - 2 * normalVelocity * contact.nx + deflector.vx * transfer,
       -14,
       14
     );
     ball.vy = clamp(
-      relativeVy - 2 * normalVelocity * ny + deflector.vy * transfer,
+      relativeVy - 2 * normalVelocity * contact.ny + deflector.vy * transfer,
       -14,
       14
     );
 
     consecutiveDeflections += 1;
-    status.textContent =
-      "Deflection " + consecutiveDeflections + ". Keep the streak alive.";
     if (consecutiveDeflections % 3 === 0) spawnPoint();
 
     deflector.vx = 0;
@@ -475,13 +517,15 @@ export function createGame01({ canvas, status, storage }) {
     const rightEdge = wall.right - 9;
     const topEdge = wall.top + 9;
     const bottomEdge = wall.bottom - 9;
+    const coreX = w / 2;
+    const coreY = h / 2;
+    const coreContactRadius = eaterRadius;
 
     for (let index = movingPoints.length - 1; index >= 0; index -= 1) {
       const point = movingPoints[index];
       point.x += point.vx * frameScale;
       point.y += point.vy * frameScale;
 
-      // Points ricochet from the playfield perimeter before paddle contact.
       if (point.x < leftEdge) {
         point.x = leftEdge;
         point.vx = Math.abs(point.vx);
@@ -497,33 +541,39 @@ export function createGame01({ canvas, status, storage }) {
         point.vy = -Math.abs(point.vy);
       }
 
-      // The square can deflect each token three times; its third impact removes it.
+      // Touching a token primes it for delivery to the centre. Three touches remove it.
       if (deflectPoint(point)) {
-        if (point.hits >= 3) {
+        if (point.touches >= 3) {
           movingPoints.splice(index, 1);
           continue;
         }
-        status.textContent = "Point deflected " + point.hits + " of 3.";
       }
 
-      // Hitting the central structure destroys a token without awarding it.
-      if (
-        Math.hypot(point.x - w / 2, point.y - h / 2) <
-        eaterRadius + point.radius
-      ) {
-        movingPoints.splice(index, 1);
-        continue;
-      }
+      const dx = point.x - coreX;
+      const dy = point.y - coreY;
+      const distance = Math.hypot(dx, dy);
+      if (distance < coreContactRadius + point.radius) {
+        if (point.aimedAtCore) {
+          totalScore += point.value;
+          movingPoints.splice(index, 1);
+          continue;
+        }
 
-      // Only the play ball collects a token and adds its value to the score.
-      if (
-        Math.hypot(point.x - ball.x, point.y - ball.y) <
-        point.radius + ballRadius
-      ) {
-        totalScore += point.value;
-        status.textContent =
-          "Collected +" + point.value + ". Total score: " + totalScore + ".";
-        movingPoints.splice(index, 1);
+        // Untouched point balls bounce off the central structure instead of disappearing.
+        const nx = distance > 0.0001 ? dx / distance : 1;
+        const ny = distance > 0.0001 ? dy / distance : 0;
+        point.x = coreX + nx * (coreContactRadius + point.radius + 0.75);
+        point.y = coreY + ny * (coreContactRadius + point.radius + 0.75);
+        const normalVelocity = point.vx * nx + point.vy * ny;
+        if (normalVelocity < 0) {
+          point.vx -= 2 * normalVelocity * nx;
+          point.vy -= 2 * normalVelocity * ny;
+        }
+        point.touches += 1;
+        if (point.touches >= 3) {
+          movingPoints.splice(index, 1);
+          continue;
+        }
       }
     }
   }
@@ -573,23 +623,19 @@ export function createGame01({ canvas, status, storage }) {
 
   function drawDeflector() {
     if (!deflector.visible) return;
-
+    const vertices = deflectorVertices();
     ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(vertices[0].x, vertices[0].y);
+    for (let index = 1; index < vertices.length; index += 1) {
+      ctx.lineTo(vertices[index].x, vertices[index].y);
+    }
+    ctx.closePath();
     ctx.fillStyle = "#d8bd83";
-    ctx.fillRect(
-      deflector.x - deflectorHalfSize,
-      deflector.y - deflectorHalfSize,
-      deflectorHalfSize * 2,
-      deflectorHalfSize * 2
-    );
+    ctx.fill();
     ctx.strokeStyle = "#f5e7c6";
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(
-      deflector.x - deflectorHalfSize,
-      deflector.y - deflectorHalfSize,
-      deflectorHalfSize * 2,
-      deflectorHalfSize * 2
-    );
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -599,7 +645,7 @@ export function createGame01({ canvas, status, storage }) {
     ctx.font = "600 13px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.fillText(
-      "SCORE " + totalScore + "     DEFLECTION STREAK " + consecutiveDeflections,
+      "LEVEL " + level + "     SCORE " + totalScore + "     DEFLECTION STREAK " + consecutiveDeflections,
       wall.left + 4,
       wall.top + 24
     );
@@ -643,18 +689,16 @@ export function createGame01({ canvas, status, storage }) {
     if (gameOver) drawGameOver();
   }
 
-  function reset() {
-    ball = { x: w * 0.2, y: h * 0.72, vx: 2.2, vy: -1.1 };
-    walls = makeWalls();
-    openings = [];
-    movingPoints = [];
-    totalScore = 0;
-    lives = 3;
-    consecutiveDeflections = 0;
-    tunnelCooldown = 0;
-    gameOver = false;
-    gameOverTimer = 0;
+  function placeBallAtStart() {
+    ball = {
+      x: random(wall.left + 48, wall.right - 48),
+      y: wall.top + ballRadius + 8,
+      vx: random(-1.35, 1.35),
+      vy: random(2.2, 3.1)
+    };
+  }
 
+  function resetDeflector() {
     deflector.x = w * 0.5;
     deflector.y = h * 0.82;
     deflector.targetX = deflector.x;
@@ -665,12 +709,55 @@ export function createGame01({ canvas, status, storage }) {
     deflector.previousY = deflector.y;
     deflector.lastTime = 0;
     deflector.visible = true;
+  }
 
-    status.textContent = "Move the square. Deflect the ball. Collect points.";
+  function reset() {
+    level = 1;
+    gameStarted = false;
+    levelComplete = false;
+    placeBallAtStart();
+    walls = makeWalls();
+    openings = [];
+    movingPoints = [];
+    totalScore = 0;
+    lives = 3;
+    consecutiveDeflections = 0;
+    tunnelCooldown = 0;
+    gameOver = false;
+    gameOverTimer = 0;
+    resetDeflector();
+    status.textContent = "";
     draw();
   }
 
+  function launch() {
+    if (gameOver || levelComplete) return false;
+    placeBallAtStart();
+    gameStarted = true;
+    draw();
+    return true;
+  }
+
+  function nextLevel() {
+    if (level >= 3 || lives < 1) return false;
+    level += 1;
+    walls = makeWalls();
+    openings = [];
+    movingPoints = [];
+    consecutiveDeflections = 0;
+    tunnelCooldown = 0;
+    gameOver = false;
+    gameOverTimer = 0;
+    levelComplete = false;
+    gameStarted = true;
+    placeBallAtStart();
+    resetDeflector();
+    draw();
+    return level;
+  }
+
   function update(dt) {
+    if (levelComplete || !gameStarted) return;
     if (gameOver) {
       gameOverTimer = Math.max(0, gameOverTimer - dt / 1000);
       if (gameOverTimer <= 0) {
@@ -696,10 +783,12 @@ export function createGame01({ canvas, status, storage }) {
       const fraction = wallFraction("left", ball.x, ball.y);
       ball.x = leftEdge;
       teleported = handleWallContact("left", fraction, "x");
+      if (levelComplete) return;
     } else if (ball.x >= rightEdge) {
       const fraction = wallFraction("right", ball.x, ball.y);
       ball.x = rightEdge;
       teleported = handleWallContact("right", fraction, "x");
+      if (levelComplete) return;
     }
 
     if (!teleported) {
@@ -707,10 +796,12 @@ export function createGame01({ canvas, status, storage }) {
         const fraction = wallFraction("top", ball.x, ball.y);
         ball.y = topEdge;
         teleported = handleWallContact("top", fraction, "y");
+        if (levelComplete) return;
       } else if (ball.y >= bottomEdge) {
         const fraction = wallFraction("bottom", ball.x, ball.y);
         ball.y = bottomEdge;
         teleported = handleWallContact("bottom", fraction, "y");
+        if (levelComplete) return;
       }
     }
 
@@ -744,12 +835,12 @@ export function createGame01({ canvas, status, storage }) {
       if (lives === 0) {
         gameOver = true;
         gameOverTimer = 3;
-        status.textContent = "Game over. Restarting in 3 seconds.";
+        status.textContent = "";
         canvas.dispatchEvent?.(new Event("experiencegameover"));
       } else {
         // A life loss resets the moving ball and deflection streak, while
         // preserving score, collected/opened progress, and active tokens.
-        ball = { x: w * 0.2, y: h * 0.72, vx: 2.2, vy: -1.1 };
+        placeBallAtStart();
         consecutiveDeflections = 0;
         tunnelCooldown = 0;
         deflector.x = w * 0.5;
@@ -761,8 +852,7 @@ export function createGame01({ canvas, status, storage }) {
         deflector.previousX = deflector.x;
         deflector.previousY = deflector.y;
         deflector.lastTime = 0;
-        status.textContent =
-          "Life lost. " + lives + " " + (lives === 1 ? "life" : "lives") + " remaining.";
+        status.textContent = "";
       }
     }
   }
@@ -795,6 +885,9 @@ export function createGame01({ canvas, status, storage }) {
       life.pause();
     },
     restart: reset,
+    launch,
+    nextLevel,
+    getLevel() { return level; },
     resize: resizeCanvas,
     async destroy() {
       life.destroy();
