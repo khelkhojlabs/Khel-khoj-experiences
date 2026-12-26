@@ -1,7 +1,7 @@
 import { ExperienceManager } from "./experience-manager.js";
 import { LocalStore } from "./storage.js";
 import { registerOfflineSupport } from "./offline.js";
-import { createGame01 } from "../experiences/game-01/experience.js";
+import { createGame01 } from "../experiences/game-01/experience.js?v=3";
 const canvas=document.querySelector("#stage"), status=document.querySelector("#status");
 const manager=new ExperienceManager({canvas,status,storage:new LocalStore()});
 const start=document.querySelector("#start"), pause=document.querySelector("#pause"), reset=document.querySelector("#reset");
