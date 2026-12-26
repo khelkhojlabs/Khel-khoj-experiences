@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Khel खोज Experiences
- * Description: Embeds the standalone Khel खोज offline-first experience player using a shortcode.
- * Version: 0.2.0
+ * Description: Full-screen Write, Draw and Play interaction spaces for Khel खोज.
+ * Version: 0.3.0
  * Author: Khel खोज
  * License: GPL-2.0-or-later
  */
@@ -12,25 +12,31 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Shortcode: [khel_khoj_experiences]
- * Optional: [khel_khoj_experiences height="780"]
+ * Shortcode: [khel_khoj_experiences mode="play"]
+ * Modes: play, write, draw.
  */
 function khel_khoj_experiences_shortcode( $atts = array() ) {
     $atts = shortcode_atts(
         array(
+            'mode'   => 'play',
             'height' => '780',
-            'title'  => 'Khel खोज interactive experiences',
+            'title'  => 'Khel खोज interactive workspace',
         ),
         $atts,
         'khel_khoj_experiences'
     );
 
+    $mode = sanitize_key( $atts['mode'] );
+    if ( ! in_array( $mode, array( 'play', 'write', 'draw' ), true ) ) {
+        $mode = 'play';
+    }
+
     $height = absint( $atts['height'] );
     $height = min( 1600, max( 420, $height ) );
-    $src    = plugin_dir_url( __FILE__ ) . 'index.html?v=12';
+    $src    = plugin_dir_url( __FILE__ ) . 'index.html?mode=' . rawurlencode( $mode ) . '&v=13';
 
     return sprintf(
-        '<style>.khel-khoj-experiences-embed{width:100%%;max-width:100%%;overflow:hidden}.khel-khoj-experiences-embed iframe{display:block;width:100%%;height:%3$dpx;height:min(%3$dpx,calc(100dvh - 24px));border:0;border-radius:8px}@media(max-width:760px){.khel-khoj-experiences-embed{width:100vw!important;max-width:100vw!important;margin-left:calc(50%% - 50vw)}.khel-khoj-experiences-embed iframe{height:100vh!important;height:100dvh!important;border-radius:0!important}}</style><div class="khel-khoj-experiences-embed"><iframe src="%1$s" title="%2$s" loading="eager" allow="fullscreen" allowfullscreen></iframe></div>',
+        '<style>.khel-khoj-experiences-embed{width:100%%;max-width:100%%;overflow:hidden}.khel-khoj-experiences-embed iframe{display:block;width:100%%;height:min(%3$dpx,100dvh);border:0;border-radius:8px}@media(max-width:760px){.khel-khoj-experiences-embed{width:100vw!important;max-width:100vw!important;margin-left:calc(50%% - 50vw)}.khel-khoj-experiences-embed iframe{height:100vh!important;height:100dvh!important;border-radius:0!important}}</style><div class="khel-khoj-experiences-embed"><iframe src="%1$s" title="%2$s" loading="eager" allow="fullscreen; clipboard-write; web-share" allowfullscreen></iframe></div>',
         esc_url( $src ),
         esc_attr( $atts['title'] ),
         $height
