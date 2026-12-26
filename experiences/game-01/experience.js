@@ -536,7 +536,7 @@ export function createGame01({ canvas, status, storage }) {
     ctx.font = "17px system-ui, sans-serif";
     ctx.fillText("The eater caught the ball.", w / 2, h / 2 - 30);
     ctx.fillText("Final score: " + totalScore, w / 2, h / 2 - 4);
-    ctx.fillText("Press Restart to play again.", w / 2, h / 2 + 24);
+    ctx.fillText("Press Restart to play again.", w / 2, h / 2 + 60);
     ctx.restore();
   }
 
