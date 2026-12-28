@@ -17,7 +17,7 @@
       history.pushState({kklPlayOverlay:true},"","#play");
       frame=document.createElement("iframe");
       frame.title="Ball n Wall — Khel खोज";
-      frame.src="/wp-content/plugins/khel-khoj-experiences/index.html?mode=play&autostart=1&v=23";
+      frame.src="/wp-content/plugins/khel-khoj-experiences/index.html?mode=play&autostart=1&v=24";
       frame.setAttribute("allow","fullscreen; clipboard-write; web-share");
       frame.setAttribute("allowfullscreen","");
       Object.assign(frame.style,{
