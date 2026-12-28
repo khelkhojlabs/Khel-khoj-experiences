@@ -479,12 +479,19 @@ export function createGame01({ canvas, status, storage }) {
   }
 
   function destroyThreeWallSegments() {
+    const groups = sideNames.map(side => ({ side, layer: "outer", segments: walls[side] }));
+    if (level >= 2) {
+      groups.push(
+        { side: "top", layer: "inner", segments: walls.topInner },
+        { side: "bottom", layer: "inner", segments: walls.bottomInner }
+      );
+    }
+
     const triples = [];
-    for (const side of sideNames) {
-      const segments = walls[side];
-      for (let start = 0; start <= segments.length - 3; start += 1) {
-        if (segments[start] && segments[start + 1] && segments[start + 2]) {
-          triples.push({ side, start });
+    for (const group of groups) {
+      for (let start = 0; start <= group.segments.length - 3; start += 1) {
+        if (group.segments[start] && group.segments[start + 1] && group.segments[start + 2]) {
+          triples.push({ side: group.side, layer: group.layer, start });
         }
       }
     }
@@ -492,28 +499,30 @@ export function createGame01({ canvas, status, storage }) {
     let targets = [];
     if (triples.length) {
       const chosen = triples[Math.floor(Math.random() * triples.length)];
-      targets = [0, 1, 2].map(offset => ({ side: chosen.side, index: chosen.start + offset }));
+      targets = [0, 1, 2].map(offset => ({
+        side: chosen.side, layer: chosen.layer, index: chosen.start + offset
+      }));
     } else {
       const remaining = [];
-      for (const side of sideNames) {
-        walls[side].forEach((intact, index) => {
-          if (intact) remaining.push({ side, index });
+      for (const group of groups) {
+        group.segments.forEach((intact, index) => {
+          if (intact) remaining.push({ side: group.side, layer: group.layer, index });
         });
       }
-      for (let i = remaining.length - 1; i > 0; i -= 1) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
+      for (let index = remaining.length - 1; index > 0; index -= 1) {
+        const swapIndex = Math.floor(Math.random() * (index + 1));
+        [remaining[index], remaining[swapIndex]] = [remaining[swapIndex], remaining[index]];
       }
       targets = remaining.slice(0, 3);
     }
 
     for (const target of targets) {
       if (levelComplete) break;
-      breakWall(target.side, target.index);
+      breakWall(target.side, target.index, target.layer);
     }
   }
 
-  function activatePowerUp(power) {
+    function activatePowerUp(power) {
     const now = performance.now();
     if (power === "magnet") {
       magnetUntil = now + 3000;
