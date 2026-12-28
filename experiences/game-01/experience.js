@@ -520,6 +520,7 @@ export function createGame01({ canvas, status, storage }) {
         point.magnetSlot = index;
         point.magnetStuck = false;
       });
+      magnetSlotCounter = movingPoints.length;
     } else if (power === "slow") {
       slowUntil = now + 3000;
     } else if (power === "wallEater") {
