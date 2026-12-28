@@ -90,6 +90,10 @@ if(mode==="play"){
   const overlayKicker=document.querySelector("#game-overlay-kicker");
   const overlayTitle=document.querySelector("#game-overlay-title");
   const overlayCopy=document.querySelector("#game-overlay-copy");
+  const overlaySummary=document.querySelector("#game-overlay-summary");
+  const summaryPoints=document.querySelector("#summary-points");
+  const summaryLives=document.querySelector("#summary-lives");
+  const summaryTime=document.querySelector("#summary-time");
   const startGame=document.querySelector("#start-game");
   const controls=document.querySelector("#game-controls");
   const pauseToggle=document.querySelector("#pause-toggle");
@@ -112,11 +116,23 @@ if(mode==="play"){
     pauseToggle.title=isPaused?"Resume":"Pause";
   }
 
-  function showOverlay({kicker,title,copy,button,action="play"}){
+  function formatRoundTime(milliseconds){
+    const seconds=Math.max(0,Math.floor((milliseconds||0)/1000));
+    const minutes=Math.floor(seconds/60);
+    return minutes+":"+String(seconds%60).padStart(2,"0");
+  }
+
+  function showOverlay({kicker,title,copy,button,action="play",summary=null}){
     overlayAction=action;
     overlayKicker.textContent=kicker;
     overlayTitle.textContent=title;
     overlayCopy.textContent=copy;
+    overlaySummary.hidden=!summary;
+    if(summary){
+      summaryPoints.textContent=String(summary.points??0);
+      summaryLives.textContent=String(summary.lives??0);
+      summaryTime.textContent=formatRoundTime(summary.timeMs);
+    }
     startGame.innerHTML=playIcon+'<span>'+button+'</span>';
     startGame.setAttribute("aria-label",button);
     overlay.hidden=false;
@@ -163,11 +179,12 @@ if(mode==="play"){
         ?"The first perimeter is open. The next level adds two segments to the north and south walls."
         :"The added wall segments are broken. The next level changes the deflector into a triangle.",
       button:"Next level",
-      action:"next"
+      action:"next",
+      summary:event.detail?.summary
     });
   });
 
-  canvas.addEventListener("experiencecampaigncomplete",()=>{
+  canvas.addEventListener("experiencecampaigncomplete",event=>{
     manager.pause();
     running=false;
     showOverlay({
@@ -175,19 +192,21 @@ if(mode==="play"){
       title:"Ball n Wall cleared",
       copy:"You broke every wall across all three variations. Start a fresh run to play again.",
       button:"Play again",
-      action:"restart"
+      action:"restart",
+      summary:event.detail?.summary
     });
   });
 
-  canvas.addEventListener("experiencerestart",()=>{
+  canvas.addEventListener("experiencegameover",event=>{
     manager.pause();
     running=false;
     showOverlay({
-      kicker:"A fresh round",
+      kicker:"Round complete",
       title:"Ball n Wall",
-      copy:"The centre caught the ball. Your next run begins with three lives.",
-      button:"Play",
-      action:"play"
+      copy:"The centre caught the ball. Your round summary is below.",
+      button:"Play again",
+      action:"restart",
+      summary:event.detail
     });
   });
 
