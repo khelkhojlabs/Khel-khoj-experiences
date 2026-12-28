@@ -35,7 +35,7 @@ export function createGame01({ canvas, status, storage }) {
   const deflectorHalfSize = deflectorRadius;
   const eaterRadius = 48;
   const baseWallSegments = 12;
-  const northSouthWallGap = 18;
+  const northSouthWallGap = 28;
   let level = 1;
   let gameStarted = false;
   let levelComplete = false;
@@ -1042,7 +1042,7 @@ export function createGame01({ canvas, status, storage }) {
 
     if (!teleported) {
       // The inner rail is encountered first. A broken inner block lets the ball
-      // continue through the 18px channel toward the outer rail.
+      // continue through the narrow channel toward the outer rail.
       if (level >= 2 && ball.vy < 0 && ball.y <= topInnerEdge) {
         const fraction = wallFraction("top", ball.x, ball.y);
         const contact = handleWallContact("top", fraction, "y", "inner");
