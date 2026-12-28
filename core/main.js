@@ -1,7 +1,7 @@
 import { ExperienceManager } from "./experience-manager.js";
 import { LocalStore } from "./storage.js";
 import { registerOfflineSupport } from "./offline.js";
-import { createGame01 } from "../experiences/game-01/experience.js?v=21";
+import { createGame01 } from "../experiences/game-01/experience.js?v=22";
 
 const params=new URLSearchParams(window.location.search);
 const mode=["play","write","draw"].includes(params.get("mode"))?params.get("mode"):"play";
@@ -164,7 +164,7 @@ if(mode==="play"){
     rules:true
   };
 
-  const loading=manager.load(createGame01,{id:"game-01",version:"1.0.0"}).then(()=>{
+  const loading=manager.load(createGame01,{id:"game-01",version:"1.0.2"}).then(()=>{
     engineReady=true;
     showOverlay(introOverlay);
   }).catch(error=>{
