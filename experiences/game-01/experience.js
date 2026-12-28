@@ -335,77 +335,92 @@ export function createGame01({ canvas, status, storage }) {
     else ball.vy = -ball.vy * 0.88;
   }
 
-  function handleWallContact(side, fraction, axis) {
+  function handleWallContact(side, fraction, axis, layer = "outer") {
     const index = getWallIndex(side, fraction);
 
-    if (isGap(side, index)) {
-      if (tunnelCooldown <= 0) {
-        const source = openings.find(
-          (opening) => opening.side === side && opening.index === index
-        );
-        if (source && enterTunnel(source, fraction)) return true;
-      }
-
-      // If this is the only gap, or the tunnel is cooling down, rebound.
+    if (layer === "inner") {
+      if (isGap(side, index, "inner")) return "pass";
+      breakWall(side, index, "inner");
       bounceFromWall(axis);
-      return false;
+      return "blocked";
     }
 
-    // Breaking a solid segment does not itself transport the ball.
-    breakWall(side, index);
+    // An outer north/south gap is usable only after its inner rail is also open.
+    if (isGap(side, index, "outer")) {
+      const innerStillBlocks =
+        level >= 2 &&
+        (side === "top" || side === "bottom") &&
+        !isGap(side, index, "inner");
+      if (innerStillBlocks) {
+        bounceFromWall(axis);
+        return "blocked";
+      }
+
+      if (tunnelCooldown <= 0) {
+        const source = openings.find(
+          opening => opening.side === side && opening.index === index
+        );
+        if (source && enterTunnel(source, fraction)) return "tunnel";
+      }
+
+      bounceFromWall(axis);
+      return "blocked";
+    }
+
+    breakWall(side, index, "outer");
     bounceFromWall(axis);
-    return false;
+    return "blocked";
+  }
+
+  function drawWallLayer(side, segmentsState, layer = "outer") {
+    const segments = segmentsState.length;
+    if (!segments) return;
+
+    for (let index = 0; index < segments; index += 1) {
+      if (segmentsState[index] === false) continue;
+      const startFraction = index / segments;
+      const endFraction = (index + 1) / segments;
+      const inset = 3;
+      let x1, y1, x2, y2;
+
+      if (side === "top" || side === "bottom") {
+        const offset = layer === "inner" ? northSouthWallGap : 0;
+        const y = side === "top" ? wall.top + offset : wall.bottom - offset;
+        const length = wall.right - wall.left;
+        x1 = wall.left + startFraction * length + inset;
+        x2 = wall.left + endFraction * length - inset;
+        y1 = y2 = y;
+      } else {
+        const x = side === "left" ? wall.left : wall.right;
+        const length = wall.bottom - wall.top;
+        y1 = wall.top + startFraction * length + inset;
+        y2 = wall.top + endFraction * length - inset;
+        x1 = x2 = x;
+      }
+
+      ctx.strokeStyle = layer === "inner" ? "#d7c69d" : "#a99d83";
+      ctx.lineWidth = layer === "inner" ? 4 : 5;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
   }
 
   function drawWalls() {
     ctx.save();
-    ctx.strokeStyle = "#a99d83";
-    ctx.lineWidth = 5;
     ctx.lineCap = "butt";
-
     for (const side of sideNames) {
-      const segments = getWallSegments(side);
-      for (let index = 0; index < segments; index += 1) {
-        if (isGap(side, index)) continue;
-
-        const addedLevelTwoBlock =
-          level >= 2 &&
-          (side === "top" || side === "bottom") &&
-          (index === 6 || index === 7);
-          ctx.strokeStyle = addedLevelTwoBlock ? "#e3c98f" : "#a99d83";
-        ctx.lineWidth = addedLevelTwoBlock ? 8 : 5;
-        const startFraction = index / segments;
-        const endFraction = (index + 1) / segments;
-        const inset = 3;
-        let x1;
-        let y1;
-        let x2;
-        let y2;
-
-        if (side === "top" || side === "bottom") {
-          const y = side === "top" ? wall.top : wall.bottom;
-          const length = wall.right - wall.left;
-          x1 = wall.left + startFraction * length + inset;
-          x2 = wall.left + endFraction * length - inset;
-          y1 = y2 = y;
-        } else {
-          const x = side === "left" ? wall.left : wall.right;
-          const length = wall.bottom - wall.top;
-          y1 = wall.top + startFraction * length + inset;
-          y2 = wall.top + endFraction * length - inset;
-          x1 = x2 = x;
-        }
-
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-      }
+      drawWallLayer(side, walls[side], "outer");
+    }
+    if (level >= 2) {
+      drawWallLayer("top", walls.topInner, "inner");
+      drawWallLayer("bottom", walls.bottomInner, "inner");
     }
     ctx.restore();
   }
 
-  function moveDeflector(point, event) {
+    function moveDeflector(point, event) {
     // Always place the deflector at the latest pointer coordinate. Do not
     // interpolate toward the touch point: the finger may begin anywhere.
     deflector.directInput = true;
