@@ -2,14 +2,10 @@ import { Lifecycle } from "../../core/lifecycle.js";
 import { InputManager } from "../../core/input-manager.js";
 
 /*
- * Game 01
- * A 12-part perimeter lets each wall impact remove only the segment touched.
- * Openings become tunnel entrances only after they exist. Tunnels prefer the
- * corresponding gap on the opposite wall, then another existing gap.
- *
- * Every third successful cursor-ball deflection releases a moving point.
- * Collectible values compound by doubling at each three-deflection milestone:
- * 1, 2, 4, 8, ...
+ * Ball n Wall
+ * Each perimeter block breaks independently. Level 2 adds parallel north/south
+ * rails; Level 3 changes the deflector from a square to a triangle.
+ * Every third successful deflection releases a point ball.
  */
 export function createGame01({ canvas, status, storage }) {
   const ctx = canvas.getContext("2d");
@@ -70,7 +66,6 @@ export function createGame01({ canvas, status, storage }) {
   let tunnelCooldown = 0;
   let gameOver = false;
   let pointBallsGenerated = 0;
-  let specialBallsGenerated = 0;
   let magnetUntil = 0;
   let magnetSlotCounter = 0;
   let slowUntil = 0;
@@ -969,7 +964,6 @@ export function createGame01({ canvas, status, storage }) {
     pointBallsGenerated = 0;
     powerUpBag = [];
     lastPowerUp = null;
-    specialBallsGenerated = 0;
     magnetUntil = 0;
     magnetSlotCounter = 0;
     slowUntil = 0;
