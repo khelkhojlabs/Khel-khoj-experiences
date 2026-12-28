@@ -138,3 +138,41 @@ button,a,input,textarea{font:inherit}
   .central-play-button{min-height:42px}
   .workspace.expanded .edge-expand{right:10px;bottom:10px}
 }
+
+/* The compact tool strip floats directly on the drawing sheet in expanded mode. */
+.workspace.expanded #mode-draw{position:relative}
+.workspace.expanded #mode-draw .draw-toolbar{
+  display:flex!important;position:absolute;z-index:9;top:12px;left:14px;right:14px;
+  min-height:40px;padding:0;justify-content:space-between;align-items:center;
+  background:transparent;pointer-events:none;
+}
+.workspace.expanded #mode-draw .draw-toolbar>*{pointer-events:auto}
+.workspace.expanded #mode-draw .draw-toolbar .icon-button{
+  color:#514b42;border-color:transparent;background:transparent;box-shadow:none;
+}
+.workspace.expanded #mode-draw .draw-toolbar .icon-button:hover,
+.workspace.expanded #mode-draw .draw-toolbar .icon-button:focus-visible{
+  color:#25231d;background:rgba(81,75,66,.08);
+}
+.workspace.expanded #mode-draw .draw-toolbar .icon-button.selected{
+  color:#514b42;border-color:rgba(81,75,66,.3);background:rgba(81,75,66,.07);
+}
+.workspace.expanded #mode-draw .draw-toolbar .thickness-control{
+  color:#514b42;padding:3px 7px;border-radius:20px;background:rgba(233,224,207,.6);
+}
+.workspace.expanded #mode-draw .draw-toolbar .thickness-control output{color:#514b42}
+.workspace.expanded #mode-draw .draw-toolbar .colour-wheel{border-color:#514b42}
+.workspace.expanded #mode-draw .draw-toolbar .tool-actions{gap:2px}
+.workspace.expanded #mode-draw .draw-toolbar .tool-actions .icon-button{width:32px;height:32px;flex-basis:32px}
+.game-overlay-summary{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;
+  margin:0 auto 18px;width:min(340px,100%);
+}
+.game-overlay-summary[hidden]{display:none!important}
+.game-overlay-summary>div{
+  display:flex;flex-direction:column;gap:4px;padding:9px 5px;
+  border:1px solid rgba(216,189,131,.22);border-radius:6px;
+  background:rgba(238,233,222,.035);
+}
+.game-overlay-summary span{color:var(--muted);font-size:.7rem;letter-spacing:.04em}
+.game-overlay-summary strong{color:var(--ink);font-size:1.1rem;font-variant-numeric:tabular-nums}
