@@ -372,25 +372,17 @@ export function createGame01({ canvas, status, storage }) {
     deflector.visible = true;
   }
 
-  function spawnPoint() {
-    const value = Math.pow(2, Math.floor((consecutiveDeflections - 1) / 3));
+  function createPointBall(value, specialPower = null) {
     const radius = 9;
     const side = sideNames[Math.floor(Math.random() * sideNames.length)];
-    const fraction = random(0.12, 0.88);
-    const position = pointOnWall(side, Math.floor(fraction * getWallSegments(side)));
+    const segmentIndex = Math.floor(random(0.12, 0.88) * getWallSegments(side));
+    const position = pointOnWall(side, segmentIndex);
     const basis = wallBasis(side);
     const inwardX = -basis.nx;
     const inwardY = -basis.ny;
     const tangentDirection = Math.random() < 0.5 ? -1 : 1;
     const tangentSpeed = random(1.8, 2.8);
     const inwardSpeed = random(0.5, 1.2);
-
-    pointBallsGenerated += 1;
-    let specialPower = null;
-    if (pointBallsGenerated % 10 === 0) {
-      specialPower = powerUpSequence[specialBallsGenerated % powerUpSequence.length];
-      specialBallsGenerated += 1;
-    }
 
     movingPoints.push({
       x: position.x + inwardX * (radius + 6),
@@ -404,6 +396,19 @@ export function createGame01({ canvas, status, storage }) {
       specialPower,
       colour: specialPower ? powerUpColours[specialPower] : null
     });
+  }
+
+  function spawnPoint() {
+    const value = Math.pow(2, Math.floor((consecutiveDeflections - 1) / 3));
+    createPointBall(value);
+
+    // After ten ordinary point balls, release an additional special ball.
+    pointBallsGenerated += 1;
+    if (pointBallsGenerated % 10 === 0) {
+      const specialPower = powerUpSequence[specialBallsGenerated % powerUpSequence.length];
+      specialBallsGenerated += 1;
+      createPointBall(value, specialPower);
+    }
   }
 
   function destroyThreeWallSegments() {
