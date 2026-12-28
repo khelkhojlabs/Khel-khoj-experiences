@@ -152,7 +152,7 @@ if(mode==="play"){
   const introOverlay={
     kicker:"A small game of timing",
     title:"Ball n Wall",
-    copy:"Move the square to deflect the ball. Keep it away from the centre. Break every wall segment to advance. Deflect point balls into the centre to score.",
+    copy:"Move the square to deflect the ball. Keep it away from the centre. Break every wall segment to advance. Deflect point balls into the centre to score. Special balls: violet magnet, blue slow, orange wall eater, green life.",
     button:"Play",
     action:"play"
   };
