@@ -320,7 +320,7 @@ export function createGame01({ canvas, status, storage }) {
           level >= 2 &&
           (side === "top" || side === "bottom") &&
           (index === 6 || index === 7);
-        ctx.strokeStyle = addedLevelTwoBlock ? "#e3c98f" : "#a99d83";
+          ctx.strokeStyle = addedLevelTwoBlock ? "#e3c98f" : "#a99d83";
         ctx.lineWidth = addedLevelTwoBlock ? 8 : 5;
         const startFraction = index / segments;
         const endFraction = (index + 1) / segments;
@@ -951,6 +951,7 @@ export function createGame01({ canvas, status, storage }) {
     deflector.vy *= 0.72;
 
     updateMovingPoints(frameScale);
+    if (levelComplete) return;
 
     if (
       Math.hypot(ball.x - w / 2, ball.y - h / 2) <
