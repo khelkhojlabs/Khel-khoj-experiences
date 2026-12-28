@@ -35,6 +35,7 @@ export function createGame01({ canvas, status, storage }) {
   const deflectorHalfSize = deflectorRadius;
   const eaterRadius = 48;
   const baseWallSegments = 12;
+  const northSouthWallGap = 18;
   let level = 1;
   let gameStarted = false;
   let levelComplete = false;
@@ -75,6 +76,8 @@ export function createGame01({ canvas, status, storage }) {
   let levelStartedAt = 0;
   let roundTimeMs = 0;
   const powerUpSequence = ["magnet", "slow", "wallEater", "life"];
+  let powerUpBag = [];
+  let lastPowerUp = null;
   const powerUpColours = {
     magnet: "#a978d6",
     slow: "#62b8cf",
@@ -850,6 +853,8 @@ export function createGame01({ canvas, status, storage }) {
     tunnelCooldown = 0;
     gameOver = false;
     pointBallsGenerated = 0;
+    powerUpBag = [];
+    lastPowerUp = null;
     specialBallsGenerated = 0;
     magnetUntil = 0;
     slowUntil = 0;
@@ -871,7 +876,7 @@ export function createGame01({ canvas, status, storage }) {
   }
 
   function nextLevel() {
-    if (level >= 3 || lives < 1) return false;
+    if (!levelComplete || level >= 3 || lives < 1) return false;
     level += 1;
     walls = makeWalls();
     openings = [];
@@ -879,7 +884,6 @@ export function createGame01({ canvas, status, storage }) {
     consecutiveDeflections = 0;
     tunnelCooldown = 0;
     gameOver = false;
-    gameOverTimer = 0;
     levelComplete = false;
     gameStarted = true;
     placeBallAtStart();
