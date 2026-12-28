@@ -72,6 +72,7 @@ export function createGame01({ canvas, status, storage }) {
   let pointBallsGenerated = 0;
   let specialBallsGenerated = 0;
   let magnetUntil = 0;
+  let magnetSlotCounter = 0;
   let slowUntil = 0;
   let levelStartedAt = 0;
   let roundTimeMs = 0;
@@ -461,7 +462,9 @@ export function createGame01({ canvas, status, storage }) {
       touches: 0,
       aimedAtCore: false,
       specialPower,
-      colour: specialPower ? powerUpColours[specialPower] : null
+      colour: specialPower ? powerUpColours[specialPower] : null,
+      magnetStuck: false,
+      magnetSlot: performance.now() < magnetUntil ? magnetSlotCounter++ : null
     });
   }
 
@@ -542,7 +545,12 @@ export function createGame01({ canvas, status, storage }) {
     function activatePowerUp(power) {
     const now = performance.now();
     if (power === "magnet") {
-      magnetUntil = now + 3000;
+      magnetUntil = now + 5000;
+      magnetSlotCounter = 0;
+      movingPoints.forEach((point, index) => {
+        point.magnetSlot = index;
+        point.magnetStuck = false;
+      });
     } else if (power === "slow") {
       slowUntil = now + 3000;
     } else if (power === "wallEater") {
@@ -650,8 +658,9 @@ export function createGame01({ canvas, status, storage }) {
     const relativeVx = point.vx - deflector.vx * 0.55;
     const relativeVy = point.vy - deflector.vy * 0.55;
     const normalVelocity = relativeVx * contact.nx + relativeVy * contact.ny;
-    if (normalVelocity >= 0) return false;
+    if (!point.magnetStuck && normalVelocity >= 0) return false;
 
+    point.magnetStuck = false;
     point.touches += 1;
     point.aimedAtCore = true;
 
@@ -704,40 +713,81 @@ export function createGame01({ canvas, status, storage }) {
     const coreY = h / 2;
     const coreContactRadius = eaterRadius;
     const magnetActive = performance.now() < magnetUntil;
+    const ringRadius = coreContactRadius + 3;
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
     for (let index = movingPoints.length - 1; index >= 0; index -= 1) {
       const point = movingPoints[index];
 
-      if (magnetActive) {
-        const dx = coreX - point.x;
-        const dy = coreY - point.y;
-        const distance = Math.hypot(dx, dy) || 1;
-        const pull = 0.085 * frameScale;
-        point.vx += (dx / distance) * pull;
-        point.vy += (dy / distance) * pull;
-        const speed = Math.hypot(point.vx, point.vy);
-        if (speed > 8) {
-          point.vx = (point.vx / speed) * 8;
-          point.vy = (point.vy / speed) * 8;
+      if (!magnetActive && point.magnetStuck) {
+        // Release tokens gently when the five-second field expires.
+        const angle = point.magnetAngle ?? 0;
+        point.magnetStuck = false;
+        point.vx = Math.cos(angle) * 2.1;
+        point.vy = Math.sin(angle) * 2.1;
+      }
+
+      if (magnetActive && !point.aimedAtCore) {
+        if (point.magnetSlot == null) point.magnetSlot = magnetSlotCounter++;
+        const angle = point.magnetSlot * goldenAngle;
+        const targetX = coreX + Math.cos(angle) * ringRadius;
+        const targetY = coreY + Math.sin(angle) * ringRadius;
+        const dx = targetX - point.x;
+        const dy = targetY - point.y;
+        const distance = Math.hypot(dx, dy);
+
+        point.magnetAngle = angle;
+        if (distance <= 2.5) {
+          point.x = targetX;
+          point.y = targetY;
+          point.vx = 0;
+          point.vy = 0;
+          point.magnetStuck = true;
+        } else {
+          // Gently curve every token towards its own place on the central ring.
+          const speed = Math.min(7, Math.max(1.4, distance * 0.085));
+          point.vx = (dx / distance) * speed;
+          point.vy = (dy / distance) * speed;
+          point.x += point.vx * frameScale;
+          point.y += point.vy * frameScale;
+          const remaining = Math.hypot(targetX - point.x, targetY - point.y);
+          if (remaining <= 2.5) {
+            point.x = targetX;
+            point.y = targetY;
+            point.vx = 0;
+            point.vy = 0;
+            point.magnetStuck = true;
+          }
         }
+      } else if (point.magnetStuck) {
+        const angle = point.magnetAngle ?? 0;
+        point.x = coreX + Math.cos(angle) * ringRadius;
+        point.y = coreY + Math.sin(angle) * ringRadius;
+        point.vx = 0;
+        point.vy = 0;
+      } else {
+        point.x += point.vx * frameScale;
+        point.y += point.vy * frameScale;
       }
 
-      point.x += point.vx * frameScale;
-      point.y += point.vy * frameScale;
-
-      if (point.x < leftEdge) {
-        point.x = leftEdge;
-        point.vx = Math.abs(point.vx);
-      } else if (point.x > rightEdge) {
-        point.x = rightEdge;
-        point.vx = -Math.abs(point.vx);
-      }
-      if (point.y < topEdge) {
-        point.y = topEdge;
-        point.vy = Math.abs(point.vy);
-      } else if (point.y > bottomEdge) {
-        point.y = bottomEdge;
-        point.vy = -Math.abs(point.vy);
+      if (point.magnetStuck && !point.aimedAtCore) {
+        point.x = coreX + Math.cos(point.magnetAngle ?? 0) * ringRadius;
+        point.y = coreY + Math.sin(point.magnetAngle ?? 0) * ringRadius;
+      } else {
+        if (point.x < leftEdge) {
+          point.x = leftEdge;
+          point.vx = Math.abs(point.vx);
+        } else if (point.x > rightEdge) {
+          point.x = rightEdge;
+          point.vx = -Math.abs(point.vx);
+        }
+        if (point.y < topEdge) {
+          point.y = topEdge;
+          point.vy = Math.abs(point.vy);
+        } else if (point.y > bottomEdge) {
+          point.y = bottomEdge;
+          point.vy = -Math.abs(point.vy);
+        }
       }
 
       if (deflectPoint(point)) {
@@ -758,7 +808,7 @@ export function createGame01({ canvas, status, storage }) {
           continue;
         }
 
-        // Untouched point balls bounce off the central structure.
+        // Untouched point balls bounce off the central structure outside a magnet.
         const nx = distance > 0.0001 ? dx / distance : 1;
         const ny = distance > 0.0001 ? dy / distance : 0;
         point.x = coreX + nx * (coreContactRadius + point.radius + 0.75);
@@ -777,7 +827,7 @@ export function createGame01({ canvas, status, storage }) {
     }
   }
 
-  function drawMovingPoints() {
+    function drawMovingPoints() {
     for (const point of movingPoints) {
       const colour = point.colour;
       const gradient = ctx.createRadialGradient(
@@ -947,6 +997,7 @@ export function createGame01({ canvas, status, storage }) {
     lastPowerUp = null;
     specialBallsGenerated = 0;
     magnetUntil = 0;
+    magnetSlotCounter = 0;
     slowUntil = 0;
     levelStartedAt = 0;
     roundTimeMs = 0;
