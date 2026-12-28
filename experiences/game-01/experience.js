@@ -928,9 +928,11 @@ export function createGame01({ canvas, status, storage }) {
   }
 
   function placeBallAtStart() {
+    const northRailClearance =
+      level >= 2 ? northSouthWallGap + ballRadius : 0;
     ball = {
       x: random(wall.left + 48, wall.right - 48),
-      y: wall.top + ballRadius + 8,
+      y: wall.top + northRailClearance + ballRadius + 8,
       vx: random(-1.35, 1.35),
       vy: random(2.2, 3.1)
     };
