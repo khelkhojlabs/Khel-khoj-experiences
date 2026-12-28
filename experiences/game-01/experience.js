@@ -980,49 +980,63 @@ export function createGame01({ canvas, status, storage }) {
 
     const leftEdge = wall.left + ballRadius;
     const rightEdge = wall.right - ballRadius;
-    const topEdge = wall.top + ballRadius;
-    const bottomEdge = wall.bottom - ballRadius;
+    const topOuterEdge = wall.top + ballRadius;
+    const bottomOuterEdge = wall.bottom - ballRadius;
+    const topInnerEdge = wall.top + northSouthWallGap + ballRadius;
+    const bottomInnerEdge = wall.bottom - northSouthWallGap - ballRadius;
 
     let teleported = false;
-    if (ball.x <= leftEdge) {
+    if (ball.x <= leftEdge && ball.vx < 0) {
       const fraction = wallFraction("left", ball.x, ball.y);
       ball.x = leftEdge;
-      teleported = handleWallContact("left", fraction, "x");
+      teleported = handleWallContact("left", fraction, "x") === "tunnel";
       if (levelComplete) return;
-    } else if (ball.x >= rightEdge) {
+    } else if (ball.x >= rightEdge && ball.vx > 0) {
       const fraction = wallFraction("right", ball.x, ball.y);
       ball.x = rightEdge;
-      teleported = handleWallContact("right", fraction, "x");
+      teleported = handleWallContact("right", fraction, "x") === "tunnel";
       if (levelComplete) return;
     }
 
     if (!teleported) {
-      if (ball.y <= topEdge) {
+      // The inner rail is encountered first. A broken inner block lets the ball
+      // continue through the 18px channel toward the outer rail.
+      if (level >= 2 && ball.vy < 0 && ball.y <= topInnerEdge) {
         const fraction = wallFraction("top", ball.x, ball.y);
-        ball.y = topEdge;
-        teleported = handleWallContact("top", fraction, "y");
+        const contact = handleWallContact("top", fraction, "y", "inner");
+        if (contact !== "pass") ball.y = topInnerEdge;
         if (levelComplete) return;
-      } else if (ball.y >= bottomEdge) {
+      }
+
+      if (ball.vy < 0 && ball.y <= topOuterEdge) {
+        const fraction = wallFraction("top", ball.x, ball.y);
+        ball.y = topOuterEdge;
+        teleported = handleWallContact("top", fraction, "y") === "tunnel";
+        if (levelComplete) return;
+      }
+
+      if (level >= 2 && ball.vy > 0 && ball.y >= bottomInnerEdge) {
         const fraction = wallFraction("bottom", ball.x, ball.y);
-        ball.y = bottomEdge;
-        teleported = handleWallContact("bottom", fraction, "y");
+        const contact = handleWallContact("bottom", fraction, "y", "inner");
+        if (contact !== "pass") ball.y = bottomInnerEdge;
+        if (levelComplete) return;
+      }
+
+      if (!teleported && ball.vy > 0 && ball.y >= bottomOuterEdge) {
+        const fraction = wallFraction("bottom", ball.x, ball.y);
+        ball.y = bottomOuterEdge;
+        teleported = handleWallContact("bottom", fraction, "y") === "tunnel";
         if (levelComplete) return;
       }
     }
 
     ball.x = clamp(ball.x, leftEdge, rightEdge);
-    ball.y = clamp(ball.y, topEdge, bottomEdge);
+    ball.y = clamp(ball.y, topOuterEdge, bottomOuterEdge);
 
-    // Ease toward the pointer target rather than snapping to touch samples.
     const previousX = deflector.x;
     const previousY = deflector.y;
-    if (deflector.directInput) {
-      deflector.x = deflector.targetX;
-      deflector.y = deflector.targetY;
-    } else {
-      deflector.x += (deflector.targetX - deflector.x) * 0.72;
-      deflector.y += (deflector.targetY - deflector.y) * 0.72;
-    }
+    deflector.x = deflector.targetX;
+    deflector.y = deflector.targetY;
     deflector.vx = clamp(deflector.x - previousX, -16, 16);
     deflector.vy = clamp(deflector.y - previousY, -16, 16);
 
@@ -1045,8 +1059,6 @@ export function createGame01({ canvas, status, storage }) {
         status.textContent = "";
         canvas.dispatchEvent?.(new CustomEvent("experiencegameover", { detail: summary }));
       } else {
-        // A life loss resets the moving ball and deflection streak, while
-        // preserving score, collected/opened progress, and active tokens.
         placeBallAtStart();
         consecutiveDeflections = 0;
         tunnelCooldown = 0;
@@ -1064,7 +1076,7 @@ export function createGame01({ canvas, status, storage }) {
     }
   }
 
-  input.on("down", (point, event) => {
+    input.on("down", (point, event) => {
     canvas.setPointerCapture?.(point.pointerId);
     moveDeflector(point, event);
   });
