@@ -792,7 +792,7 @@ export function createGame01({ canvas, status, storage }) {
     ctx.fillStyle = "#ead7c2";
     ctx.textAlign = "center";
     ctx.font = "bold 34px system-ui, sans-serif";
-    ctx.fillText(gameOver ? String(Math.ceil(gameOverTimer)) : String(lives), w / 2, h / 2 + 10);
+    ctx.fillText(String(lives), w / 2, h / 2 + 10);
     ctx.font = "600 10px system-ui, sans-serif";
     ctx.fillText("LIVES", w / 2, h / 2 + 27);
 
