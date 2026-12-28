@@ -249,30 +249,31 @@ export function createGame01({ canvas, status, storage }) {
 
     function findTunnelDestination(source, incomingFraction) {
     const preferredSide = oppositeSide[source.side];
+    const canPassLayer = opening =>
+      level < 2 ||
+      (opening.side !== "top" && opening.side !== "bottom") ||
+      isGap(opening.side, opening.index, "inner");
+
     const oppositeGaps = openings
-      .filter((opening) => opening.side === preferredSide)
+      .filter(opening => opening.side === preferredSide && canPassLayer(opening))
       .sort(
         (a, b) =>
           Math.abs(a.fraction - incomingFraction) -
           Math.abs(b.fraction - incomingFraction)
       );
-
     if (oppositeGaps.length) return oppositeGaps[0];
 
-    // No opposite-side gap exists: choose the first other existing gap in
-    // stable side/index order. Never create a new gap during tunnel travel.
     return (
       openings
-        .filter((opening) => opening !== source)
+        .filter(opening => opening !== source && canPassLayer(opening))
         .sort((a, b) => {
-          const sideDifference =
-            sideNames.indexOf(a.side) - sideNames.indexOf(b.side);
+          const sideDifference = sideNames.indexOf(a.side) - sideNames.indexOf(b.side);
           return sideDifference || a.index - b.index;
         })[0] || null
     );
   }
 
-  function enterTunnel(source, incomingFraction) {
+    function enterTunnel(source, incomingFraction) {
     const destination = findTunnelDestination(source, incomingFraction);
     if (!destination) return false;
 
@@ -293,8 +294,13 @@ export function createGame01({ canvas, status, storage }) {
       destinationBasis.ty * tangentSpeed;
 
     const point = pointOnWall(destination.side, destination.index);
-    ball.x = point.x - destinationBasis.nx * (ballRadius + 3);
-    ball.y = point.y - destinationBasis.ny * (ballRadius + 3);
+    const innerOffset =
+      level >= 2 && (destination.side === "top" || destination.side === "bottom")
+        ? northSouthWallGap
+        : 0;
+    const entryOffset = ballRadius + 3 + innerOffset;
+    ball.x = point.x - destinationBasis.nx * entryOffset;
+    ball.y = point.y - destinationBasis.ny * entryOffset;
     tunnelCooldown = 0.18;
     return true;
   }
