@@ -69,6 +69,19 @@ export function createGame01({ canvas, status, storage }) {
   let tunnelCooldown = 0;
   let gameOver = false;
   let gameOverTimer = 0;
+  let pointBallsGenerated = 0;
+  let specialBallsGenerated = 0;
+  let magnetUntil = 0;
+  let slowUntil = 0;
+  let levelStartedAt = 0;
+  let roundTimeMs = 0;
+  const powerUpSequence = ["magnet", "slow", "wallEater", "life"];
+  const powerUpColours = {
+    magnet: "#a978d6",
+    slow: "#62b8cf",
+    wallEater: "#e58b4c",
+    life: "#75b77a"
+  };
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const random = (min, max) => min + Math.random() * (max - min);
@@ -165,14 +178,31 @@ export function createGame01({ canvas, status, storage }) {
     return sideNames.every((side) => walls[side].every((segment) => !segment));
   }
 
+  function getRoundSummary() {
+    const elapsed = roundTimeMs || (levelStartedAt ? performance.now() - levelStartedAt : 0);
+    return {
+      points: totalScore,
+      lives,
+      level,
+      timeMs: Math.max(0, elapsed)
+    };
+  }
+
+  function captureRoundTime() {
+    if (levelStartedAt) roundTimeMs = Math.max(0, performance.now() - levelStartedAt);
+    levelStartedAt = 0;
+    return getRoundSummary();
+  }
+
   function completeLevelIfReady() {
     if (levelComplete || lives < 1 || !areAllWallsBroken()) return;
     levelComplete = true;
     gameStarted = false;
+    const summary = captureRoundTime();
     const eventName = level >= 3
       ? "experiencecampaigncomplete"
       : "experiencelevelcomplete";
-    canvas.dispatchEvent?.(new CustomEvent(eventName, { detail: { level } }));
+    canvas.dispatchEvent?.(new CustomEvent(eventName, { detail: { level, summary } }));
   }
 
   function wallBasis(side) {
@@ -286,6 +316,12 @@ export function createGame01({ canvas, status, storage }) {
       for (let index = 0; index < segments; index += 1) {
         if (isGap(side, index)) continue;
 
+        const addedLevelTwoBlock =
+          level >= 2 &&
+          (side === "top" || side === "bottom") &&
+          (index === 6 || index === 7);
+        ctx.strokeStyle = addedLevelTwoBlock ? "#e3c98f" : "#a99d83";
+        ctx.lineWidth = addedLevelTwoBlock ? 8 : 5;
         const startFraction = index / segments;
         const endFraction = (index + 1) / segments;
         const inset = 3;
@@ -318,9 +354,9 @@ export function createGame01({ canvas, status, storage }) {
   }
 
   function moveDeflector(point, event) {
-    // InputManager maps the pointer into canvas drawing coordinates.
-    // Touch input follows the finger directly; mouse input retains smoothing.
-    deflector.directInput = event?.pointerType === "touch";
+    // Always place the deflector at the latest pointer coordinate. Do not
+    // interpolate toward the touch point: the finger may begin anywhere.
+    deflector.directInput = true;
     const extentX = deflectorHalfSize * (level >= 3 ? 1.35 : 1);
     const extentY = deflectorHalfSize * (level >= 3 ? 1.28 : 1);
     deflector.targetX = clamp(
@@ -349,6 +385,13 @@ export function createGame01({ canvas, status, storage }) {
     const tangentSpeed = random(1.8, 2.8);
     const inwardSpeed = random(0.5, 1.2);
 
+    pointBallsGenerated += 1;
+    let specialPower = null;
+    if (pointBallsGenerated % 10 === 0) {
+      specialPower = powerUpSequence[specialBallsGenerated % powerUpSequence.length];
+      specialBallsGenerated += 1;
+    }
+
     movingPoints.push({
       x: position.x + inwardX * (radius + 6),
       y: position.y + inwardY * (radius + 6),
@@ -357,8 +400,58 @@ export function createGame01({ canvas, status, storage }) {
       radius,
       value,
       touches: 0,
-      aimedAtCore: false
+      aimedAtCore: false,
+      specialPower,
+      colour: specialPower ? powerUpColours[specialPower] : null
     });
+  }
+
+  function destroyThreeWallSegments() {
+    const triples = [];
+    for (const side of sideNames) {
+      const segments = walls[side];
+      for (let start = 0; start <= segments.length - 3; start += 1) {
+        if (segments[start] && segments[start + 1] && segments[start + 2]) {
+          triples.push({ side, start });
+        }
+      }
+    }
+
+    let targets = [];
+    if (triples.length) {
+      const chosen = triples[Math.floor(Math.random() * triples.length)];
+      targets = [0, 1, 2].map(offset => ({ side: chosen.side, index: chosen.start + offset }));
+    } else {
+      const remaining = [];
+      for (const side of sideNames) {
+        walls[side].forEach((intact, index) => {
+          if (intact) remaining.push({ side, index });
+        });
+      }
+      for (let i = remaining.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
+      }
+      targets = remaining.slice(0, 3);
+    }
+
+    for (const target of targets) {
+      if (levelComplete) break;
+      breakWall(target.side, target.index);
+    }
+  }
+
+  function activatePowerUp(power) {
+    const now = performance.now();
+    if (power === "magnet") {
+      magnetUntil = now + 3000;
+    } else if (power === "slow") {
+      slowUntil = now + 3000;
+    } else if (power === "wallEater") {
+      destroyThreeWallSegments();
+    } else if (power === "life") {
+      lives += 1;
+    }
   }
 
   function deflectorVertices() {
@@ -512,9 +605,25 @@ export function createGame01({ canvas, status, storage }) {
     const coreX = w / 2;
     const coreY = h / 2;
     const coreContactRadius = eaterRadius;
+    const magnetActive = performance.now() < magnetUntil;
 
     for (let index = movingPoints.length - 1; index >= 0; index -= 1) {
       const point = movingPoints[index];
+
+      if (magnetActive) {
+        const dx = coreX - point.x;
+        const dy = coreY - point.y;
+        const distance = Math.hypot(dx, dy) || 1;
+        const pull = 0.085 * frameScale;
+        point.vx += (dx / distance) * pull;
+        point.vy += (dy / distance) * pull;
+        const speed = Math.hypot(point.vx, point.vy);
+        if (speed > 8) {
+          point.vx = (point.vx / speed) * 8;
+          point.vy = (point.vy / speed) * 8;
+        }
+      }
+
       point.x += point.vx * frameScale;
       point.y += point.vy * frameScale;
 
@@ -533,7 +642,6 @@ export function createGame01({ canvas, status, storage }) {
         point.vy = -Math.abs(point.vy);
       }
 
-      // Touching a token primes it for delivery to the centre. Three touches remove it.
       if (deflectPoint(point)) {
         if (point.touches >= 3) {
           movingPoints.splice(index, 1);
@@ -547,11 +655,12 @@ export function createGame01({ canvas, status, storage }) {
       if (distance < coreContactRadius + point.radius) {
         if (point.aimedAtCore) {
           totalScore += point.value;
+          if (point.specialPower) activatePowerUp(point.specialPower);
           movingPoints.splice(index, 1);
           continue;
         }
 
-        // Untouched point balls bounce off the central structure instead of disappearing.
+        // Untouched point balls bounce off the central structure.
         const nx = distance > 0.0001 ? dx / distance : 1;
         const ny = distance > 0.0001 ? dy / distance : 0;
         point.x = coreX + nx * (coreContactRadius + point.radius + 0.75);
@@ -572,27 +681,36 @@ export function createGame01({ canvas, status, storage }) {
 
   function drawMovingPoints() {
     for (const point of movingPoints) {
+      const colour = point.colour;
       const gradient = ctx.createRadialGradient(
         point.x - 3,
         point.y - 3,
         1,
         point.x,
         point.y,
-        point.radius
+        point.radius + (colour ? 2 : 0)
       );
-      gradient.addColorStop(0, "#fff3bf");
-      gradient.addColorStop(1, "#c58e42");
+      gradient.addColorStop(0, colour ? "#fff5e9" : "#fff3bf");
+      gradient.addColorStop(1, colour || "#c58e42");
       ctx.fillStyle = gradient;
       ctx.beginPath();
-      ctx.arc(point.x, point.y, point.radius, 0, Math.PI * 2);
+      ctx.arc(point.x, point.y, point.radius + (colour ? 1.5 : 0), 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#f2d99d";
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = colour || "#f2d99d";
+      ctx.lineWidth = colour ? 2 : 1;
       ctx.stroke();
-      ctx.fillStyle = "#392d1f";
-      ctx.font = "bold 10px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(String(point.value), point.x, point.y + 3.5);
+      if (point.specialPower) {
+        const marks = { magnet: "M", slow: "S", wallEater: "W", life: "+" };
+        ctx.fillStyle = "#25231d";
+        ctx.font = "bold 10px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(marks[point.specialPower], point.x, point.y + 3.5);
+      } else {
+        ctx.fillStyle = "#392d1f";
+        ctx.font = "bold 10px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(String(point.value), point.x, point.y + 3.5);
+      }
     }
   }
 
@@ -673,6 +791,16 @@ export function createGame01({ canvas, status, storage }) {
     ctx.font = "600 10px system-ui, sans-serif";
     ctx.fillText(gameOver ? "RESTART IN" : "LIVES", w / 2, h / 2 + 27);
 
+    if (performance.now() < magnetUntil) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(169,120,214,.88)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, eaterRadius + 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     drawScore();
     drawMovingPoints();
     drawBall();
@@ -717,6 +845,12 @@ export function createGame01({ canvas, status, storage }) {
     tunnelCooldown = 0;
     gameOver = false;
     gameOverTimer = 0;
+    pointBallsGenerated = 0;
+    specialBallsGenerated = 0;
+    magnetUntil = 0;
+    slowUntil = 0;
+    levelStartedAt = 0;
+    roundTimeMs = 0;
     resetDeflector();
     status.textContent = "";
     draw();
@@ -726,6 +860,8 @@ export function createGame01({ canvas, status, storage }) {
     if (gameOver || levelComplete) return false;
     placeBallAtStart();
     gameStarted = true;
+    levelStartedAt = performance.now();
+    roundTimeMs = 0;
     draw();
     return true;
   }
@@ -733,6 +869,7 @@ export function createGame01({ canvas, status, storage }) {
   function nextLevel() {
     if (level >= 3 || lives < 1) return false;
     level += 1;
+    lives += 1;
     walls = makeWalls();
     openings = [];
     movingPoints = [];
@@ -744,26 +881,22 @@ export function createGame01({ canvas, status, storage }) {
     gameStarted = true;
     placeBallAtStart();
     resetDeflector();
+    levelStartedAt = performance.now();
+    roundTimeMs = 0;
     draw();
     return level;
   }
 
   function update(dt) {
-    if (levelComplete || !gameStarted) return;
-    if (gameOver) {
-      gameOverTimer = Math.max(0, gameOverTimer - dt / 1000);
-      if (gameOverTimer <= 0) {
-        reset();
-        canvas.dispatchEvent?.(new Event("experiencerestart"));
-      }
-      return;
-    }
+    if (levelComplete || !gameStarted || gameOver) return;
 
     const frameScale = dt / 16;
+    const now = performance.now();
+    const ballTimeScale = now < slowUntil ? 0.52 : 1;
     tunnelCooldown = Math.max(0, tunnelCooldown - dt / 1000);
-    ball.vy += 0.018 * frameScale;
-    ball.x += ball.vx * frameScale;
-    ball.y += ball.vy * frameScale;
+    ball.vy += 0.018 * frameScale * ballTimeScale;
+    ball.x += ball.vx * frameScale * ballTimeScale;
+    ball.y += ball.vy * frameScale * ballTimeScale;
 
     const leftEdge = wall.left + ballRadius;
     const rightEdge = wall.right - ballRadius;
@@ -826,9 +959,10 @@ export function createGame01({ canvas, status, storage }) {
       lives = Math.max(0, lives - 1);
       if (lives === 0) {
         gameOver = true;
-        gameOverTimer = 3;
+        gameStarted = false;
+        const summary = captureRoundTime();
         status.textContent = "";
-        canvas.dispatchEvent?.(new Event("experiencegameover"));
+        canvas.dispatchEvent?.(new CustomEvent("experiencegameover", { detail: summary }));
       } else {
         // A life loss resets the moving ball and deflection streak, while
         // preserving score, collected/opened progress, and active tokens.
@@ -881,6 +1015,7 @@ export function createGame01({ canvas, status, storage }) {
     launch,
     nextLevel,
     getLevel() { return level; },
+    getSummary: getRoundSummary,
     resize: resizeCanvas,
     async destroy() {
       life.destroy();
