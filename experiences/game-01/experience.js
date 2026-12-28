@@ -197,6 +197,7 @@ export function createGame01({ canvas, status, storage }) {
     if (levelComplete || lives < 1 || !areAllWallsBroken()) return;
     levelComplete = true;
     gameStarted = false;
+    lives += 1;
     const summary = captureRoundTime();
     const eventName = level >= 3
       ? "experiencecampaigncomplete"
@@ -867,7 +868,6 @@ export function createGame01({ canvas, status, storage }) {
   function nextLevel() {
     if (level >= 3 || lives < 1) return false;
     level += 1;
-    lives += 1;
     walls = makeWalls();
     openings = [];
     movingPoints = [];
