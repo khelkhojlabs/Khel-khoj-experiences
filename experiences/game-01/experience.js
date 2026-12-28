@@ -221,38 +221,6 @@ export function createGame01({ canvas, status, storage }) {
     return { x: wall.right, y: wall.top + fraction * (wall.bottom - wall.top) };
   }
 
-  function areAllWallsBroken() {
-    return sideNames.every((side) => walls[side].every((segment) => !segment));
-  }
-
-  function getRoundSummary() {
-    const elapsed = roundTimeMs || (levelStartedAt ? performance.now() - levelStartedAt : 0);
-    return {
-      points: totalScore,
-      lives,
-      level,
-      timeMs: Math.max(0, elapsed)
-    };
-  }
-
-  function captureRoundTime() {
-    if (levelStartedAt) roundTimeMs = Math.max(0, performance.now() - levelStartedAt);
-    levelStartedAt = 0;
-    return getRoundSummary();
-  }
-
-  function completeLevelIfReady() {
-    if (levelComplete || lives < 1 || !areAllWallsBroken()) return;
-    levelComplete = true;
-    gameStarted = false;
-    lives += 1;
-    const summary = captureRoundTime();
-    const eventName = level >= 3
-      ? "experiencecampaigncomplete"
-      : "experiencelevelcomplete";
-    canvas.dispatchEvent?.(new CustomEvent(eventName, { detail: { level, summary } }));
-  }
-
   function wallBasis(side) {
     if (side === "top") return { nx: 0, ny: -1, tx: 1, ty: 0 };
     if (side === "right") return { nx: 1, ny: 0, tx: 0, ty: 1 };
@@ -713,11 +681,11 @@ export function createGame01({ canvas, status, storage }) {
     const coreY = h / 2;
     const coreContactRadius = eaterRadius;
     const magnetActive = performance.now() < magnetUntil;
-    const ringRadius = coreContactRadius + 3;
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
     for (let index = movingPoints.length - 1; index >= 0; index -= 1) {
       const point = movingPoints[index];
+      const ringRadius = coreContactRadius + point.radius + 3;
 
       if (!magnetActive && point.magnetStuck) {
         // Release tokens gently when the five-second field expires.
