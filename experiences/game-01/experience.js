@@ -465,20 +465,37 @@ export function createGame01({ canvas, status, storage }) {
     });
   }
 
+  function nextRandomPowerUp() {
+    if (!powerUpBag.length) {
+      powerUpBag = [...powerUpSequence];
+      for (let index = powerUpBag.length - 1; index > 0; index -= 1) {
+        const swapIndex = Math.floor(Math.random() * (index + 1));
+        [powerUpBag[index], powerUpBag[swapIndex]] =
+          [powerUpBag[swapIndex], powerUpBag[index]];
+      }
+      // Avoid an identical power on either side of a shuffle-bag boundary.
+      if (powerUpBag.length > 1 && powerUpBag[powerUpBag.length - 1] === lastPowerUp) {
+        const swapIndex = Math.floor(Math.random() * (powerUpBag.length - 1));
+        [powerUpBag[swapIndex], powerUpBag[powerUpBag.length - 1]] =
+          [powerUpBag[powerUpBag.length - 1], powerUpBag[swapIndex]];
+      }
+    }
+    lastPowerUp = powerUpBag.pop();
+    return lastPowerUp;
+  }
+
   function spawnPoint() {
     const value = Math.pow(2, Math.floor((consecutiveDeflections - 1) / 3));
     createPointBall(value);
 
-    // After ten ordinary point balls, release an additional special ball.
+    // An extra special ball appears after every fifth ordinary point ball.
     pointBallsGenerated += 1;
-    if (pointBallsGenerated % 10 === 0) {
-      const specialPower = powerUpSequence[specialBallsGenerated % powerUpSequence.length];
-      specialBallsGenerated += 1;
-      createPointBall(value, specialPower);
+    if (pointBallsGenerated % 5 === 0) {
+      createPointBall(value, nextRandomPowerUp());
     }
   }
 
-  function destroyThreeWallSegments() {
+    function destroyThreeWallSegments() {
     const groups = sideNames.map(side => ({ side, layer: "outer", segments: walls[side] }));
     if (level >= 2) {
       groups.push(
