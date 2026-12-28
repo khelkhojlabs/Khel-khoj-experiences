@@ -259,21 +259,26 @@ export function createGame01({ canvas, status, storage }) {
     return { nx: -1, ny: 0, tx: 0, ty: 1 };
   }
 
-  function breakWall(side, index) {
-    if (isGap(side, index)) return null;
+  function breakWall(side, index, layer = "outer") {
+    if (isGap(side, index, layer)) return null;
+    const segments = getWallLayer(side, layer);
+    segments[index] = false;
 
-    walls[side][index] = false;
-    const opening = {
-      side,
-      index,
-      fraction: (index + 0.5) / getWallSegments(side)
-    };
-    openings.push(opening);
+    let opening = null;
+    if (layer === "outer") {
+      opening = {
+        side,
+        index,
+        layer,
+        fraction: (index + 0.5) / getWallSegments(side)
+      };
+      openings.push(opening);
+    }
     completeLevelIfReady();
     return opening;
   }
 
-  function findTunnelDestination(source, incomingFraction) {
+    function findTunnelDestination(source, incomingFraction) {
     const preferredSide = oppositeSide[source.side];
     const oppositeGaps = openings
       .filter((opening) => opening.side === preferredSide)
