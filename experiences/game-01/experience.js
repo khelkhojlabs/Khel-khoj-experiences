@@ -127,32 +127,76 @@ export function createGame01({ canvas, status, storage }) {
     draw();
   }
 
-  function getWallSegments(side, atLevel = level) {
-    // Level 2 adds two segments to the north and south edges only.
-    return atLevel >= 2 && (side === "top" || side === "bottom")
-      ? baseWallSegments + 2
-      : baseWallSegments;
+  function getWallSegments(side) {
+    return baseWallSegments;
   }
 
   function makeWalls() {
     return {
-      top: Array(getWallSegments("top")).fill(true),
-      right: Array(getWallSegments("right")).fill(true),
-      bottom: Array(getWallSegments("bottom")).fill(true),
-      left: Array(getWallSegments("left")).fill(true)
+      top: Array(baseWallSegments).fill(true),
+      right: Array(baseWallSegments).fill(true),
+      bottom: Array(baseWallSegments).fill(true),
+      left: Array(baseWallSegments).fill(true),
+      topInner: level >= 2 ? Array(baseWallSegments).fill(true) : [],
+      bottomInner: level >= 2 ? Array(baseWallSegments).fill(true) : []
     };
   }
 
   function getWallIndex(side, fraction) {
-    const segments = getWallSegments(side);
-    return clamp(Math.floor(fraction * segments), 0, segments - 1);
+    return clamp(Math.floor(fraction * baseWallSegments), 0, baseWallSegments - 1);
   }
 
-  function isGap(side, index) {
-    return walls[side][index] === false;
+  function getWallLayer(side, layer = "outer") {
+    if (layer === "inner") {
+      if (side === "top") return walls.topInner;
+      if (side === "bottom") return walls.bottomInner;
+      return [];
+    }
+    return walls[side];
   }
 
-  function wallFraction(side, x, y) {
+  function isGap(side, index, layer = "outer") {
+    const segments = getWallLayer(side, layer);
+    return !segments.length || segments[index] === false;
+  }
+
+  function areAllWallsBroken() {
+    const outerBroken = sideNames.every(side => walls[side].every(segment => !segment));
+    if (!outerBroken) return false;
+    if (level < 2) return true;
+    return walls.topInner.every(segment => !segment) &&
+      walls.bottomInner.every(segment => !segment);
+  }
+
+  function getRoundSummary() {
+    const elapsed = roundTimeMs || (levelStartedAt ? performance.now() - levelStartedAt : 0);
+    return {
+      points: totalScore,
+      lives,
+      level,
+      timeMs: Math.max(0, elapsed)
+    };
+  }
+
+  function captureRoundTime() {
+    if (levelStartedAt) roundTimeMs = Math.max(0, performance.now() - levelStartedAt);
+    levelStartedAt = 0;
+    return getRoundSummary();
+  }
+
+  function completeLevelIfReady() {
+    if (levelComplete || lives < 1 || !areAllWallsBroken()) return;
+    levelComplete = true;
+    gameStarted = false;
+    lives += 1;
+    const summary = captureRoundTime();
+    const eventName = level >= 3
+      ? "experiencecampaigncomplete"
+      : "experiencelevelcomplete";
+    canvas.dispatchEvent?.(new CustomEvent(eventName, { detail: { level, summary } }));
+  }
+
+    function wallFraction(side, x, y) {
     return clamp(
       side === "top" || side === "bottom"
         ? (x - wall.left) / (wall.right - wall.left)
