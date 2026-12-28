@@ -68,7 +68,6 @@ export function createGame01({ canvas, status, storage }) {
   let consecutiveDeflections = 0;
   let tunnelCooldown = 0;
   let gameOver = false;
-  let gameOverTimer = 0;
   let pointBallsGenerated = 0;
   let specialBallsGenerated = 0;
   let magnetUntil = 0;
@@ -789,7 +788,7 @@ export function createGame01({ canvas, status, storage }) {
     ctx.font = "bold 34px system-ui, sans-serif";
     ctx.fillText(gameOver ? String(Math.ceil(gameOverTimer)) : String(lives), w / 2, h / 2 + 10);
     ctx.font = "600 10px system-ui, sans-serif";
-    ctx.fillText(gameOver ? "RESTART IN" : "LIVES", w / 2, h / 2 + 27);
+    ctx.fillText("LIVES", w / 2, h / 2 + 27);
 
     if (performance.now() < magnetUntil) {
       ctx.save();
@@ -844,7 +843,6 @@ export function createGame01({ canvas, status, storage }) {
     consecutiveDeflections = 0;
     tunnelCooldown = 0;
     gameOver = false;
-    gameOverTimer = 0;
     pointBallsGenerated = 0;
     specialBallsGenerated = 0;
     magnetUntil = 0;
