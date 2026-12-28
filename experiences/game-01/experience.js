@@ -396,6 +396,7 @@ export function createGame01({ canvas, status, storage }) {
     deflector.directInput = true;
     const extentX = deflectorHalfSize * (level >= 3 ? 1.35 : 1);
     const extentY = deflectorHalfSize * (level >= 3 ? 1.28 : 1);
+    const innerRailOffset = level >= 2 ? northSouthWallGap : 0;
     deflector.targetX = clamp(
       point.x,
       wall.left + extentX,
@@ -403,8 +404,8 @@ export function createGame01({ canvas, status, storage }) {
     );
     deflector.targetY = clamp(
       point.y,
-      wall.top + extentY,
-      wall.bottom - extentY
+      wall.top + innerRailOffset + extentY,
+      wall.bottom - innerRailOffset - extentY
     );
     deflector.visible = true;
   }
@@ -421,9 +422,14 @@ export function createGame01({ canvas, status, storage }) {
     const tangentSpeed = random(1.8, 2.8);
     const inwardSpeed = random(0.5, 1.2);
 
+    const innerWallOffset =
+      level >= 2 && (side === "top" || side === "bottom")
+        ? northSouthWallGap
+        : 0;
+    const spawnOffset = radius + 6 + innerWallOffset;
     movingPoints.push({
-      x: position.x + inwardX * (radius + 6),
-      y: position.y + inwardY * (radius + 6),
+      x: position.x + inwardX * spawnOffset,
+      y: position.y + inwardY * spawnOffset,
       vx: inwardX * inwardSpeed + basis.tx * tangentSpeed * tangentDirection,
       vy: inwardY * inwardSpeed + basis.ty * tangentSpeed * tangentDirection,
       radius,
