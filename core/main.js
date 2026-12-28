@@ -90,6 +90,7 @@ if(mode==="play"){
   const overlayKicker=document.querySelector("#game-overlay-kicker");
   const overlayTitle=document.querySelector("#game-overlay-title");
   const overlayCopy=document.querySelector("#game-overlay-copy");
+  const overlayRules=document.querySelector("#game-overlay-rules");
   const overlaySummary=document.querySelector("#game-overlay-summary");
   const summaryPoints=document.querySelector("#summary-points");
   const summaryLives=document.querySelector("#summary-lives");
@@ -105,6 +106,7 @@ if(mode==="play"){
   let paused=false;
   let overlayAction="play";
   let engineReady=false;
+  let transitioning=false;
 
   const playIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg>';
   const pauseIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>';
@@ -122,11 +124,13 @@ if(mode==="play"){
     return minutes+":"+String(seconds%60).padStart(2,"0");
   }
 
-  function showOverlay({kicker,title,copy,button,action="play",summary=null}){
+  function showOverlay({kicker,title,copy,button,action="play",summary=null,rules=false}){
     overlayAction=action;
     overlayKicker.textContent=kicker;
     overlayTitle.textContent=title;
-    overlayCopy.textContent=copy;
+    overlayCopy.textContent=copy||"";
+    overlayCopy.hidden=rules||!copy;
+    overlayRules.hidden=!rules;
     overlaySummary.hidden=!summary;
     if(summary){
       summaryPoints.textContent=String(summary.points??0);
@@ -135,6 +139,8 @@ if(mode==="play"){
     }
     startGame.innerHTML=playIcon+'<span>'+button+'</span>';
     startGame.setAttribute("aria-label",button);
+    startGame.disabled=false;
+    transitioning=false;
     overlay.hidden=false;
     overlay.classList.remove("fade-away");
     controls.hidden=true;
@@ -152,9 +158,10 @@ if(mode==="play"){
   const introOverlay={
     kicker:"A small game of timing",
     title:"Ball n Wall",
-    copy:"Move the square to deflect the ball. Keep it away from the centre. Break every wall segment to advance. Deflect point balls into the centre to score. Special balls: violet magnet, blue slow, orange wall eater, green life.",
+    copy:"",
     button:"Play",
-    action:"play"
+    action:"play",
+    rules:true
   };
 
   const loading=manager.load(createGame01,{id:"game-01",version:"1.0.0"}).then(()=>{
@@ -211,16 +218,30 @@ if(mode==="play"){
   });
 
   startGame.addEventListener("click",async()=>{
+    if(transitioning)return;
+    transitioning=true;
+    startGame.disabled=true;
     await loading;
-    if(!engineReady)return;
+    if(!engineReady){
+      transitioning=false;
+      startGame.disabled=false;
+      return;
+    }
+
+    let actionSucceeded=true;
     if(overlayAction==="next"){
-      const next=manager.active?.nextLevel?.();
-      if(!next)return;
+      actionSucceeded=Boolean(manager.active?.nextLevel?.());
     }else if(overlayAction==="restart"){
       manager.active?.restart?.();
-      manager.active?.launch?.();
+      actionSucceeded=Boolean(manager.active?.launch?.());
     }else{
-      manager.active?.launch?.();
+      actionSucceeded=Boolean(manager.active?.launch?.());
+    }
+
+    if(!actionSucceeded){
+      transitioning=false;
+      startGame.disabled=false;
+      return;
     }
     hideOverlay();
     controls.hidden=false;
@@ -231,7 +252,7 @@ if(mode==="play"){
     running=true;
   });
 
-  pauseToggle.addEventListener("click",()=>{
+    pauseToggle.addEventListener("click",()=>{
     if(!running)return;
     if(paused){
       manager.start();
