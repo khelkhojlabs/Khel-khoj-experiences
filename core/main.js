@@ -176,8 +176,8 @@ if(mode==="play"){
       kicker:"Level complete",
       title:"Level "+completed+" cleared",
       copy:completed===1
-        ?"The first perimeter is open. The next level adds two segments to the north and south walls."
-        :"The added wall segments are broken. The next level changes the deflector into a triangle.",
+        ?"The first perimeter is open. The next level adds two highlighted blocks to both the north and south walls. You also earn one extra life."
+        :"The added wall blocks are broken. The next level changes the deflector into a triangle, and you earn another life.",
       button:"Next level",
       action:"next",
       summary:event.detail?.summary
